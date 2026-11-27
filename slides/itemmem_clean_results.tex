@@ -382,21 +382,138 @@ recipe & comparison & gain (\%) [95\% CI] & wins & $p$ \\
 \end{frame}
 
 % ---------------------------------------------------------------------------
+\begin{frame}{Where the gain comes from: rare vs.\ popular items}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llccc}
+\toprule
+ & & rarest third & middle third & most popular third \\
+\midrule
+Beauty & TIGER $\rightarrow$ imc & .0051 $\rightarrow$ .0105 & .0176 $\rightarrow$ .0253 & .0755 $\rightarrow$ .0773 \\
+       & gain                    & \up{+110\%} & \up{+44\%} & +2\% \\
+Toys   & TIGER $\rightarrow$ imc & .0116 $\rightarrow$ .0202 & .0294 $\rightarrow$ .0397 & .0497 $\rightarrow$ .0544 \\
+       & gain                    & \up{+77\%} & \up{+36\%} & \up{+10\%} \\
+Sports & TIGER $\rightarrow$ imc & .0018 $\rightarrow$ .0034 & .0053 $\rightarrow$ .0074 & .0434 $\rightarrow$ .0418 \\
+       & gain                    & +244\%$^{*}$ & +55\% & \dn{$-4$\%} \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item Clean test set split into thirds by the target item's training
+        count (rarest third: 0 to 7 occurrences, including unseen items);
+        N@10, \_es recipe, mean of 5 seeds. $^{*}$tiny base, worst seed
+        $-37\%$.
+  \item \textbf{The memory mostly helps rare items}; popular items barely
+        change. With the memory off, the rare third falls below TIGER
+        (Beauty .0029): the backbone relies on it for exactly those items.
+  \item Explains the weak Sports gain (popular items dominate there) and
+        motivates the cold-start dataset.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Capacity and memory size}
+\centering
+\footnotesize
+\begin{tabular}{lccc}
+\toprule
+N@10, clean, \_es, 5 seeds & Beauty & Toys & Sports \\
+\midrule
+TIGER                          & .0328 & .0302 & .0168 \\
+wider FFN (+1.57M)             & .0318 \dn{$-3$\%} & .0291 \dn{$-4$\%} & .0166 $-1$\% \\
++ imc memory (+1.57M)          & .0377 \up{+15\%} & .0381 \up{+26\%} & .0175 +5\% \\
+imc, int8 rows (eval only)     & $\pm$0.1\% & $\pm$0.2\% & $\pm$0.4\% \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item \textbf{Not capacity:} spending the same parameters on wider FFNs
+        makes TIGER slightly worse (wins 2, 1, 2 of 5 seeds).
+  \item \textbf{int8 rows are free} (worst model $-0.4\%$): the table
+        shrinks 4$\times$, to about 1.5 MB on Beauty. fp16 is identical.
+  \item Size sweep (running, Beauty seed 2 only so far): 32-d rows .0371,
+        rows for the top 50\% of items only .0391, top 10\% .0354
+        (full imc .0384, TIGER .0322).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Second dataset: poisoned Toys (preliminary)}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lcccc}
+\toprule
+N@10 (gain vs.\ TIGER) & cells & before & after F+R & after NAU \\
+\midrule
+TIGER                          & 3   & .0294          & .0296          & .0297 \\
++ item memory                  & 2   & .0379 \up{+29\%} & .0377 \up{+29\%} & .0377 \up{+28\%} \\
++ memory + consistency         & 1--2 & .0386 \up{+31\%} & .0394 \up{+38\%} & .0392 \up{+39\%} \\
++ memory + score               & 1--2 & .0393 \up{+34\%} & .0390 \up{+37\%} & .0387 \up{+37\%} \\
++ memory + score + cons.       & 1   & .0387 \up{+34\%} & .0386 \up{+36\%} & .0387 \up{+37\%} \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item 60 of 75 models trained; unlearning has run on only 1 to 3 of the
+        15 cells so far. Gains are about twice those on Beauty.
+  \item Same picture as Beauty: SH@10 after unlearning $\le$ .0005, and
+        $\le$ .0001 with the memory off (no spam hidden behind the memory).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Stronger backbones: LETTER and RPG}
+\centering
+\footnotesize
+\begin{tabular}{lcc}
+\toprule
+clean Beauty, seed 2 & test N@10 & note \\
+\midrule
+TIGER (ours, \_es)              & .0322 & \\
+TIGER + imc                     & .0384 & \\
+LETTER (learned SIDs)           & .0378 & \\
+LETTER + imc                    & .0398 \up{(+5\%)} & 1 seed, 28 runs queued \\
+RPG, official code              & .0407 & its own preprocessing \\
+RPG, in our library             & .0399 & our split; + imc running \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item \textbf{LETTER:} TIGER's backbone on learned SIDs; the memory works
+        without new code. Its plain model is much stronger, and the memory
+        adds less on top (one seed so far).
+  \item \textbf{RPG} (KDD'25): a 2-layer decoder over 32 unordered OPQ
+        codes per item, all codes predicted in parallel, no beam search.
+        The memory adds to the item's pooled input vector; its per-code
+        loss fits F+R / NAU. Sentence-T5 embeddings (the paper's headline
+        .0464 uses OpenAI embeddings).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
 \begin{frame}{Plan: experiments}
 \footnotesize
 \begin{enumerate}
-  \item \textbf{Second dataset (running):} the poisoned ablation on Toys,
-        5 architectures $\times$ 15 cells, before / F+R / NAU, memory on/off,
-        with the same statistics. Sports stays in the clean table only.
-  \item \textbf{MUNKEY on the grid:} the architectural ``unlearning by
-        design'' baseline, so far only on one cell (mid, seed 2). Rows:
-        key deletion alone, key deletion + F+R, F+R, NAU.
-  \item \textbf{Retrained references:} the gold standard for every cell;
-        12 of 15 Beauty cells exist (plain, imsc); add the last 3 and Toys.
-  \item \textbf{Generality (meeting 18.08):} a second attack (clone-inject,
-        seed 2) on TIGER, + memory, + memory + score + consistency.
-  \item \textbf{Privacy (meeting 31.07):} forget-only F+R (no retain data,
-        no rehearsal) on a subset of cells; does the memory help there?
+  \item \textbf{Toys grid (running):} finish the 15 cells and the
+        statistics. \textbf{MUNKEY on the grid:} 2 of 14 cells trained.
+  \item \textbf{Retrained references:} all 15 Beauty cells done for TIGER
+        and imsc; im (Beauty) and Toys queued.
+  \item \textbf{Stronger backbones:} LETTER plain vs.\ imc (3 datasets
+        $\times$ 5 seeds, queued); RPG + imc, then RPG unlearning support.
+  \item \textbf{Cold start:} Amazon Reviews 2023 Video Games with the
+        official time split (60\% of test targets unseen in training),
+        being built.
+  \item \textbf{Memory size:} row size 32/64, rows for the top 10/25/50\%
+        of items only (Beauty, Toys, 3 seeds, running).
+  \item \textbf{Next basket:} Instacart (needs a manual Kaggle download).
+  \item \textbf{Privacy (meeting 31.07):} forget-only F+R.
+        \textbf{Second attack:} clone-append, deferred.
 \end{enumerate}
 \end{frame}
 
@@ -414,8 +531,11 @@ recipe & comparison & gain (\%) [95\% CI] & wins & $p$ \\
   \item \textbf{Main tables:} the architecture ablation (Beauty, Toys) with
         CIs and $p$-values; clean results on 3 datasets and 2 recipes;
         memory-off before / after unlearning.
-  \item \textbf{Order:} Toys $\rightarrow$ MUNKEY $\rightarrow$ references
-        $\rightarrow$ second attack $\rightarrow$ forget-only $\rightarrow$
+  \item \textbf{Cold-start angle:} the gain is concentrated on rare items,
+        so the memory is also a cold-start mechanism (content-neighbor
+        fallback); the Video Games 2023 split tests this directly.
+  \item \textbf{Order:} Toys $\rightarrow$ MUNKEY $\rightarrow$ LETTER /
+        RPG $\rightarrow$ cold start $\rightarrow$ forget-only $\rightarrow$
         write; ComeIR row only if time allows.
 \end{itemize}
 \end{frame}
@@ -426,8 +546,11 @@ recipe & comparison & gain (\%) [95\% CI] & wins & $p$ \\
   \item Clean data: im and imc beat plain on all 3 datasets under both
         recipes. Strong on Beauty (+15 to 20\%) and Toys (+25\%), weak on
         Sports (+5 to 11\%, some seeds below plain).
-  \item The gain is \textbf{not} extra capacity: imfree has the same
-        parameters and is at or below plain (except Toys, +6.4\%).
+  \item The gain is \textbf{not} extra capacity: imfree (same vectors, no
+        dropout or neighbors) and a TIGER with +1.57M FFN parameters are
+        both at or below plain. int8 rows lose nothing.
+  \item The gain comes from \textbf{rare items} (+77 to 110\% on the
+        rarest third), barely from popular ones.
   \item Poisoned data: the memory gives most of the gain (+15\%), the score
         adds 5 points. The score alone gives +8\%.
   \item Gains survive F+R and NAU; every architecture forgets the spam.
