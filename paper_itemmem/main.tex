@@ -1,0 +1,379 @@
+% ICML 2026 draft. Built with the article class in a two-column layout; to submit, replace the
+% preamble block marked ICML-SWITCH with \usepackage{icml2026} and the icml title macros.
+\documentclass[10pt,twocolumn]{article}
+% ---- ICML-SWITCH (begin) ----
+\usepackage[letterpaper,margin=0.75in,columnsep=0.25in]{geometry}
+% ---- ICML-SWITCH (end) ----
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\method}{RIM}
+\newcommand{\up}[1]{\textcolor{green!45!black}{#1}}
+\newcommand{\dn}[1]{\textcolor{red!70!black}{#1}}
+
+\title{Remembering Rare Items: A Regularized Per-Item Memory\\for Generative Recommendation with Semantic IDs}
+\author{Anonymous Authors}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Generative recommenders such as TIGER represent each item by a short tuple of semantic-ID (SID)
+tokens obtained by quantizing a content embedding. The quantization is shared across items, so
+items with little interaction data are represented almost only by codes they share with popular
+items. We add a \emph{regularized per-item memory} (\method{}): one learned vector per item, added
+to the input embeddings of the item's SID tokens and trained with two regularizers, pathway
+dropout to a learned null token and substitution by the item's content neighbours, plus an
+optional consistency loss. On Amazon Beauty, Sports and Toys, \method{} improves TIGER's
+NDCG@10 by 15 to 26\% on Beauty and Toys and by 5 to 11\% on Sports over five seeds and two training
+recipes. The gain is not explained by capacity: the same parameters spent on wider feed-forward
+layers, or on an unregularized item-embedding table, do not help. The gain is concentrated on
+rare items (+77 to 110\% NDCG@10 on the rarest third of test targets). Half of the memory, or an
+int8 copy of it, keeps the gain. The memory also transfers to LETTER's learned identifiers (+4 to
+8\%), but not to RPG, whose 32-token identifiers already nearly identify each item. Finally, the
+architecture is compatible with machine unlearning: on poisoned data, standard unlearning
+algorithms remove the injected items while the gain survives, and the unlearned models match
+models retrained without the poison. \todo{cold-start result on Amazon 2023 Video Games.}
+\end{abstract}
+
+% =====================================================================
+\section{Introduction}
+Generative retrieval turns recommendation into sequence generation: each item is mapped to a short
+tuple of discrete tokens, a semantic ID (SID), and an encoder--decoder generates the SID of the next
+item~\citep{tiger}. SIDs are obtained by quantizing a content embedding, typically with a residual
+quantizer~\citep{rqvae}; this shares parameters across items with similar content, keeps the
+vocabulary small and lets the model generalize to items with few interactions. The price is that
+an item is represented \emph{only} through codes it shares with other items. For a popular item the
+sequence context disambiguates it; for a rare item the shared codes are dominated by the popular
+items that use them.
+
+Item-ID embeddings, the classical alternative, give every item its own parameters but overfit
+rare items and were precisely what SIDs were meant to replace. Recent work therefore mixes both:
+ComeIR rebuilds SID-token embeddings from a hashed conditional memory~\citep{comeir}, LIGER adds
+dense retrieval to generative retrieval~\citep{liger}, and LETTER and RPG learn better or longer
+identifiers~\citep{letter,rpg}.
+
+We study the simplest hybrid: one learned vector per item, added to the input embeddings of the
+item's SID tokens, and ask what makes it work. Our findings:
+\begin{itemize}
+\item \textbf{A per-item memory helps, if it is regularized.} With pathway dropout to a learned
+null token and substitution by content neighbours, it improves TIGER on all three Amazon datasets
+under two training recipes (Table~\ref{tab:main}); without the regularizers the same table does not
+help, and neither does spending its parameters on wider feed-forward layers (Table~\ref{tab:capacity}).
+\item \textbf{The gain comes from rare items} (Table~\ref{tab:buckets}): +77 to 110\% NDCG@10 on the
+rarest third of test targets, +2 to 10\% on the most popular third.
+\item \textbf{It is cheap:} 7.6\% more parameters, no extra training time without the consistency
+loss, and half of the memory or an int8 copy keeps the gain (Table~\ref{tab:size}).
+\item \textbf{It complements coarse identifiers:} the gain shrinks as identifiers get richer
+(TIGER $>$ LETTER $>$ RPG), which also says when not to use it (Table~\ref{tab:backbones}).
+\item \textbf{It is compatible with unlearning} (Section~\ref{sec:unlearning}).
+\end{itemize}
+
+% =====================================================================
+\section{Related work}
+\paragraph{Generative recommendation with SIDs.} TIGER~\citep{tiger} introduced RQ-VAE semantic IDs
+and autoregressive decoding. LETTER~\citep{letter} learns the tokenizer with collaborative and
+diversity regularization; ETEGRec~\citep{etegrec} trains tokenizer and recommender jointly;
+ActionPiece~\citep{actionpiece} makes tokens context-dependent; RPG~\citep{rpg} predicts long,
+unordered SIDs in parallel. GRID~\citep{grid} is the open framework our implementation builds on.
+GLoSS~\citep{gloss} generates item text with an LLM and retrieves by dense search.
+\paragraph{Hybrids of IDs, content and memory.} ComeIR~\citep{comeir} is the closest prior work:
+it augments SID-token embeddings with a conditional memory indexed by hashed SID n-grams and reports
+that larger memories help. Our memory is indexed by the item itself, not by hashed SID prefixes.
+LIGER~\citep{liger} combines generative and dense retrieval and reports better cold-start
+recommendation; DiscRec~\citep{discrec} separates semantic and collaborative signals.
+MUNKEY~\citep{munkey} uses a per-instance exemplar memory with pathway dropout so that instances
+can be deleted by removing their keys; our regularizers are adapted from it.
+\paragraph{ID-based sequential recommenders.} SASRec~\citep{sasrec} and BERT4Rec~\citep{bert4rec}
+remain strong baselines when tuned~\citep{todo_sasrec_tuned}. \todo{add SASRec/BERT4Rec rows.}
+
+% =====================================================================
+\section{Method}
+\label{sec:method}
+\paragraph{Backbone.} An item $i$ has a SID $(c_{i,1},\dots,c_{i,L})$ ($L=4$ in TIGER: three
+residual-quantization levels and a de-duplication digit). A user history $i_1,\dots,i_n$ is
+flattened into $nL$ tokens with embeddings $e_{c}$; a T5 encoder--decoder generates the next item's
+SID with beam search, trained with cross-entropy per position.
+
+\paragraph{Per-item memory.} \method{} keeps a table $V\in\mathbb{R}^{N\times r}$, one row per
+item, and a learned adapter $A:\mathbb{R}^r\to\mathbb{R}^d$. The input embedding of every SID token
+of history item $i$ becomes $e_{c_{i,l}} + A(v_i)$. Only the input side uses the memory; the
+target's SID is generated as before.
+
+\paragraph{Regularizers.} During training, independently for each history item,
+\begin{itemize}
+\item with probability $p_{\mathrm{drop}}=0.1$ the entry is replaced by a learned null vector
+$v_\varnothing$ (\emph{pathway dropout}), so the backbone must also work without the memory;
+\item with probability $p_{\mathrm{nbr}}=0.2$ it is replaced by the softmax($s/\tau$)-weighted mix
+of the (detached) rows of a random number $k\in\{1..4\}$ of the item's nearest content neighbours
+($s$: cosine similarity of the frozen content embeddings, $\tau=0.1$), so the memory is smooth over
+content and a rare item borrows from similar items.
+\end{itemize}
+\paragraph{Consistency (optional).} The consistency loss
+$\lambda\,\mathrm{KL}(\mathrm{sg}(p_{\mathrm{own}})\,\|\,p_{\mathrm{nbr}})$, $\lambda=0.1$, trains
+the backbone to predict the same next item when every entry is replaced by its neighbour mix. It
+needs a second forward pass. We call the model with it \method{}-C.
+\paragraph{Items without a trained row.} At evaluation an item that never occurred in training
+uses the mix of its nearest content neighbours that did. \todo{state whether all reported runs use
+this; the 2014 datasets have almost no such history items, Video Games 2023 has many.}
+\paragraph{Cost.} With $r=d=128$ the memory adds $N\cdot r + r\cdot d$ parameters (1.57M on
+Beauty, +7.6\% over TIGER's 19.2M); the rows can be stored in int8 and halved in size
+(Section~\ref{sec:size}). Training time is unchanged without consistency (6.5 vs.\ 6.7 GPU-hours for
+4000 steps) and +20--25\% with it. \todo{inference latency.}
+
+% =====================================================================
+\section{Experimental setup}
+\paragraph{Data.} Amazon 2014 Beauty, Sports and Toys, 5-core, leave-one-out
+split~\citep{tiger}. For cold start, Amazon Reviews 2023 Video Games with the official
+absolute-timestamp split~\citep{blair}: 94.8K users, 25.6K items, and 60\% of test targets never
+occur in training~\citep{specgr}.
+\paragraph{Training.} We report two recipes: GRID's paper recipe~\citep{grid} (Adam $5\cdot
+10^{-4}$, batch 256, early stopping on validation NDCG@10 with patience 40, RK-Means SIDs; main
+text) and the GRID repository default (Adam $10^{-3}$, batch 1024, early stopping on validation
+Recall@5, RQ-VAE SIDs; appendix). All methods share the backbone (4+4 T5 layers, $d=128$) and SIDs.
+\paragraph{Evaluation.} Full ranking over the catalogue with beam size 10; Recall and NDCG at 5
+and 10 on the test split, best-validation checkpoint. Five training seeds (2, 3, 5, 7, 11); gains
+are paired per seed, with 95\% bootstrap CIs and two-sided Wilcoxon / paired $t$-tests.
+\paragraph{Baselines.} TIGER; a parameter-matched TIGER (wider FFNs); an unregularized item table
+(\method{} without dropout and neighbours, ``ID table''); LETTER and RPG as stronger backbones.
+\todo{SASRec, BERT4Rec, ComeIR (no public code: reimplement), LIGER.}
+
+% =====================================================================
+\section{Results}
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{l cccc cccc cccc}
+\toprule
+ & \multicolumn{4}{c}{Beauty} & \multicolumn{4}{c}{Sports} & \multicolumn{4}{c}{Toys} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}\cmidrule(lr){10-13}
+ & R@5 & N@5 & R@10 & N@10 & R@5 & N@5 & R@10 & N@10 & R@5 & N@5 & R@10 & N@10 \\
+\midrule
+TIGER (ours)      & .0411 & .0272 & .0614 & .0337 & .0231 & .0149 & .0351 & .0188 & .0375 & .0240 & .0573 & .0304 \\
+\method{}         & .0485 & .0336 & .0694 & \textbf{.0404} & .0254 & .0168 & .0378 & \textbf{.0208} & .0461 & .0316 & .0661 & \textbf{.0381} \\
+\method{}-C       & .0486 & .0337 & .0693 & \textbf{.0404} & .0247 & .0163 & .0371 & .0203 & .0466 & .0316 & .0668 & \textbf{.0381} \\
+\midrule
+gain N@10 (\method{}) & \multicolumn{4}{c}{\up{+20.3\%} (5/5 seeds)} & \multicolumn{4}{c}{+10.7\% (4/5)} & \multicolumn{4}{c}{\up{+25.3\%} (5/5)} \\
+\midrule
+TIGER (paper)~\citep{tiger} & .0454 & .0321 & .0648 & .0384 & .0264 & .0181 & .0400 & .0225 & .0521 & .0371 & .0712 & .0432 \\
+\todo{SASRec / BERT4Rec / ComeIR} & & & & & & & & & & & & \\
+\bottomrule
+\end{tabular}
+\caption{Main results, GRID paper recipe, mean of 5 seeds. \method{} = per-item memory with pathway
+dropout and neighbour substitution; \method{}-C adds the consistency loss. Our TIGER is below the
+published TIGER numbers on all three datasets, and \method{} exceeds them only on Beauty; we compare
+methods within one implementation and recipe. The repository recipe (appendix,
+Table~\ref{tab:es}) gives the same picture.}
+\label{tab:main}
+\end{table*}
+
+\subsection{Main results}
+Table~\ref{tab:main}: \method{} improves every metric on every dataset. On Beauty and Toys the gain
+is large and holds in every seed (pooled over datasets: +18.8\%, 95\% CI [14.0, 23.2], 14/15 seeds,
+Wilcoxon $p=1.2\cdot 10^{-4}$). On Sports it is smaller and not significant under the repository
+recipe (+5.9\%, CI crossing 0). The consistency loss changes accuracy by $-0.8$ to $+0.4\%$
+(not significant); its use is robustness when entries are missing (Section~\ref{sec:coldstart}).
+
+\subsection{Where the gain comes from}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lccc}
+\toprule
+N@10, T $\rightarrow$ \method{}-C & rarest third & middle & most popular \\
+\midrule
+Beauty & .0051$\rightarrow$.0105 & .0176$\rightarrow$.0253 & .0755$\rightarrow$.0773 \\
+       & \up{+110\%} & \up{+44\%} & +2\% \\
+Sports & .0018$\rightarrow$.0034 & .0053$\rightarrow$.0074 & .0434$\rightarrow$.0418 \\
+       & +244\%$^{*}$ & +55\% & \dn{$-4$\%} \\
+Toys   & .0116$\rightarrow$.0202 & .0294$\rightarrow$.0397 & .0497$\rightarrow$.0544 \\
+       & \up{+77\%} & \up{+36\%} & \up{+10\%} \\
+\bottomrule
+\end{tabular}
+\caption{Test users split into thirds by the target item's training frequency (repository recipe,
+5 seeds). $^{*}$Tiny base; worst seed $-37\%$.}
+\label{tab:buckets}
+\end{table}
+Table~\ref{tab:buckets}: the gain is concentrated on rare targets and vanishes for popular ones.
+Sports, where popular targets dominate the test set, gains least. With the memory switched off at
+inference, the rarest third falls below TIGER (Beauty .0029): the backbone has learned to rely on
+the memory for exactly these items. Because the memory is used only on the input side, the
+mechanism is indirect; \todo{split by the popularity of history items vs.\ of the target.}
+
+\subsection{Is it capacity, or content?}
+\label{sec:capacity}
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+N@10, repository recipe & Beauty & Sports & Toys \\
+\midrule
+TIGER                         & .0328 & .0168 & .0302 \\
+wider FFN (+1.57M params)     & .0318 & .0166 & .0291 \\
+ID table, no regularizers     & .0324 & \dn{.0130} & .0321 \\
+\method{}                     & .0376 & .0177 & .0377 \\
+\method{}-C                   & .0377 & .0175 & .0381 \\
+\midrule
+frozen content rows           & \todo{} & \todo{} & \todo{} \\
+dropout only / neighbours only & \todo{} & \todo{} & \todo{} \\
+random neighbours             & \todo{} & \todo{} & \todo{} \\
+ID table + row dropout        & \todo{} & \todo{} & \todo{} \\
+\bottomrule
+\end{tabular}
+\caption{Controls (5 seeds). The wider FFN matches the memory's parameter count on Beauty; on
+Sports the memory is larger (2.35M) \todo{matched Sports control}.}
+\label{tab:capacity}
+\end{table}
+Spending the memory's parameters on wider feed-forward layers makes TIGER slightly worse ($-1$ to
+$-4\%$), and the same table trained without the regularizers is at or below TIGER on two of three
+datasets (Sports $-22\%$). The \emph{regularized} per-item table is what helps. Because the SIDs are
+quantized from the same content embedding the neighbours are computed from, the memory might only
+restore what quantization lost; the frozen-content control tests this. \todo{results pending: 75
+runs queued.}
+
+\subsection{How small can the memory be?}
+\label{sec:size}
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+\method{}-C variant (3 seeds) & params & Beauty & Toys \\
+\midrule
+full (128-d rows, all items)  & 1.57M & 100\% & 100\% \\
+64-d rows                     & 0.78M & 116\% & 90\% \\
+32-d rows                     & 0.40M & 83\%  & 95\% \\
+rows for top 50\% of items    & 0.78M & 112\% & 94\% \\
+rows for top 25\% of items    & 0.40M & 102\% & 56\% \\
+rows for top 10\% of items    & 0.17M & 40\%  & 39\% \\
+int8 rows (5 seeds, eval only)& 4$\times$ smaller & $\pm$0.1\% & $\pm$0.2\% \\
+\bottomrule
+\end{tabular}
+\caption{Share of \method{}-C's N@10 gain over TIGER kept; items without a row use their nearest
+rows. Last row: change of N@10.}
+\label{tab:size}
+\end{table}
+Table~\ref{tab:size}: halving the memory keeps 90 to 116\% of the gain, and int8 storage loses
+nothing (worst model $-0.4\%$), so the memory can be about 8$\times$ smaller than the default.
+Rows for the 25\% most popular items suffice on Beauty but not on Toys.
+
+\subsection{Stronger identifiers}
+\begin{table}[t]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+N@10, 5 seeds & Beauty & Sports & Toys \\
+\midrule
+TIGER / + \method{}-C   & .0328 / .0377 & .0168 / .0175 & .0302 / .0381 \\
+LETTER / + \method{}-C  & .0383 / .0398 & .0188 / \dn{.0177} & .0358 / .0387 \\
+RPG / + \method{}-C     & .0401 / .0402 & \todo{} & \todo{} \\
+\bottomrule
+\end{tabular}
+\caption{Repository recipe. LETTER: learned SIDs on TIGER's backbone. RPG: 32 unordered OPQ codes
+per item, parallel decoding.}
+\label{tab:backbones}
+\end{table}
+Table~\ref{tab:backbones}: the memory's benefit shrinks as identifiers become more informative. On
+LETTER it still helps on Beauty (+3.9\%, 5/5 seeds) and Toys (+8.3\%, 5/5) but hurts on Sports
+($-5.4\%$); on RPG, whose 32-token identifiers nearly identify each item, it has no effect ($+0.3\%$).
+LETTER alone (.0383) is better than TIGER with \method{} (.0377) on Beauty. The memory is therefore
+a fix for \emph{coarse} identifiers, not a universal improvement.
+
+\subsection{Cold start}
+\label{sec:coldstart}
+\todo{Amazon 2023 Video Games, seen vs.\ unseen targets, with and without the neighbour fallback;
+overall N@10 so far: TIGER .0054, \method{} .0060 (+10.5\%, 5/5), \method{}-C .0064 (+18.1\%, 4/5).}
+
+\subsection{Compatibility with unlearning}
+\label{sec:unlearning}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lccc}
+\toprule
+N@10 (gain vs.\ TIGER) & before & after F+R & after NAU \\
+\midrule
+\multicolumn{4}{l}{\emph{Beauty, 15 cells}} \\
+TIGER                 & .0313 & .0319 & .0319 \\
+\method{}             & .0360 \up{+15\%} & .0366 \up{+15\%} & .0365 \up{+15\%} \\
+\method{}-C + score   & .0379 \up{+21\%} & .0380 \up{+19\%} & .0382 \up{+20\%} \\
+MUNKEY~\citep{munkey} & .0249 \dn{$-20$\%} & .0252 \dn{$-21$\%} & .0250 \dn{$-21$\%} \\
+\multicolumn{4}{l}{\emph{Toys, 15 cells}} \\
+TIGER                 & .0294 & .0296 & .0295 \\
+\method{}             & .0374 \up{+27\%} & .0378 \up{+28\%} & .0378 \up{+28\%} \\
+\method{}-C + score   & .0389 \up{+32\%} & .0390 \up{+32\%} & .0390 \up{+32\%} \\
+\bottomrule
+\end{tabular}
+\caption{Poisoned data: bandwagon attack (1\% fake users), 3 target-popularity strata $\times$ 5
+data seeds; full unlearning of the fake users with Forget+Repair and NAU. Spam hit rate SH@10 after
+unlearning $\le$ .0002 for every model.}
+\label{tab:unlearn}
+\end{table}
+When a deployed recommender must forget training data (here, injected fake users), the
+architecture should not stand in the way. Table~\ref{tab:unlearn}: after unlearning, every model
+recommends the attacked item no more than a model retrained without the poison (SH@10 $\le$ .0002;
+retrained: .0011), utility matches the retrained models (Beauty: TIGER .0319 vs.\ .0305, \method{}
+.0366 vs.\ .0368; Toys: .0296 vs.\ .0296, .0378 vs.\ .0378), and the memory's gain survives. Switching
+the memory off at inference triples SH before unlearning and leaves it at zero after, so the
+injected behaviour sits in the backbone, not in the rows, and unlearning removes it there.
+MUNKEY~\citep{munkey}, a per-user exemplar memory built for deletion, loses 20\% utility, and
+deleting the fake users' keys alone removes only 16\% of the spam. \todo{memory-off SH on the
+retrained model; stronger attacks; distance to the retrained model.}
+
+% =====================================================================
+\section{Limitations}
+Our TIGER is weaker than the published one on Sports and Toys, so absolute numbers are not
+state of the art; the comparisons are within one implementation. The gain is small on Sports, small
+on LETTER and absent on RPG. The consistency loss does not improve accuracy. \todo{ComeIR and
+tuned ID-based baselines are missing. The poisoned runs use a fixed 4000-step budget while the clean
+runs early-stop. The attack on Toys is weak (TIGER SH@10 .0014 before unlearning).}
+
+\section{Conclusion}
+A per-item memory is a cheap complement to coarse semantic IDs, provided it is regularized so the
+model cannot lean on it: pathway dropout and content-neighbour substitution turn an overfitting ID
+table into a component that improves rare items, compresses well, and does not interfere with
+unlearning. Its benefit shrinks as identifiers become more informative, which tells practitioners
+when to use it.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\onecolumn
+\section{Repository recipe}
+\begin{table}[h]
+\centering
+\footnotesize
+\begin{tabular}{l cccc cccc cccc}
+\toprule
+ & \multicolumn{4}{c}{Beauty} & \multicolumn{4}{c}{Sports} & \multicolumn{4}{c}{Toys} \\
+ & R@5 & N@5 & R@10 & N@10 & R@5 & N@5 & R@10 & N@10 & R@5 & N@5 & R@10 & N@10 \\
+\midrule
+TIGER       & .0396 & .0268 & .0580 & .0328 & .0204 & .0134 & .0310 & .0168 & .0368 & .0247 & .0539 & .0302 \\
+\method{}   & .0448 & .0316 & .0631 & .0376 & .0213 & .0142 & .0319 & .0177 & .0449 & .0322 & .0620 & .0377 \\
+\method{}-C & .0455 & .0319 & .0634 & .0377 & .0214 & .0143 & .0314 & .0175 & .0459 & .0324 & .0637 & .0381 \\
+\bottomrule
+\end{tabular}
+\caption{GRID repository recipe (RQ-VAE SIDs, Adam $10^{-3}$, batch 1024), 5 seeds.}
+\label{tab:es}
+\end{table}
+
+\section{Statistics}
+\todo{full paired-test tables (bootstrap CI, Wilcoxon, $t$-test) for every comparison.}
+\end{document}

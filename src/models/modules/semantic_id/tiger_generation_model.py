@@ -819,7 +819,28 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
                 head_frac=float(im.get("head_frac", 1.0)),
                 counts_path=(str(im["counts_path"]) if im.get("counts_path") else None),
                 eval_quant=str(im.get("eval_quant", "none")),
+                # 2026-12-04 controls: frozen content rows, random neighbours, row dropout
+                frozen_content=bool(im.get("frozen_content", False)),
+                random_neighbors=bool(im.get("random_neighbors", False)),
+                row_dropout=float(im.get("row_dropout", 0.0)),
             )
+            # Cold-item fallback (eval option, 2026-12-04): items with zero training count
+            # (cold_counts_path: scripts/item_train_counts.py) never trained their row; mark
+            # them deleted so their entry is the mix of their non-cold content neighbours'
+            # rows (ItemExemplarMemory._substitute_deleted) instead of the random init.
+            if im.get("cold_counts_path"):
+                _c = torch.load(str(im["cold_counts_path"]), map_location="cpu", weights_only=False)
+                _cold = (_c[: self.item_memory.num_items] == 0).nonzero().flatten()
+                _n = self.item_memory.delete(_cold)
+                # neighbours of cold items: the nearest SEEN items (content similarity), so no
+                # cold item falls back to other cold items' untrained rows
+                _e = torch.nn.functional.normalize(torch.load(str(im["embedding_path"]), map_location="cpu",
+                                                              weights_only=False).float(), dim=-1)
+                _seen = (_c[: self.item_memory.num_items] > 0).nonzero().flatten()
+                _sv, _si = (_e[_cold] @ _e[_seen].T).topk(self.item_memory.max_neighbors, dim=-1)
+                self.item_memory.neighbor_idx[_cold] = _seen[_si].to(self.item_memory.neighbor_idx.device)
+                self.item_memory.neighbor_sim[_cold] = _sv.to(self.item_memory.neighbor_sim.device)
+                _TRACER_LOG.info("[item_memory] cold fallback: %d items without training occurrences", _n)
             # Output-side item score (see ItemExemplarMemory.item_score):
             # trained with a sampled-softmax loss on the target item, used at
             # inference to rerank the beam: log p_beam + score_weight * s_i.

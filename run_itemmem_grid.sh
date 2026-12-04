@@ -112,13 +112,24 @@ WIDE="model.huggingface_model.config.d_ff=1792"
 size_opts() {  # imc_r32 / imc_h25 -> extra item_memory keys
   case "$1" in imc_r*) echo ",row_dim:${1#imc_r}" ;;
     imc_h*) echo ",head_frac:0.${1#imc_h},counts_path:embeddings/item_counts/${DS}.pt" ;; esac; }
-train_mo() { case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;; im) echo "model.item_memory={$IMBASE}" ;;
+# 2026-12-04 controls (reviewer list): fc = rows are the frozen content embedding (only the
+# adapter learns); im_drop = null-token dropout only; im_nbr = neighbour mixing only; im_rnd =
+# random instead of content neighbours; imfree_do = plain ID table + dropout 0.3 on its rows
+CTRL_fc="embedding_path:$EMB,p_drop:0.1,p_nbr:0.2,max_neighbors:4,tau:0.1,frozen_content:true"
+CTRL_im_drop="embedding_path:$EMB,p_drop:0.1,p_nbr:0.0,max_neighbors:4,tau:0.1"
+CTRL_im_nbr="embedding_path:$EMB,p_drop:0.0,p_nbr:0.2,max_neighbors:4,tau:0.1"
+CTRL_im_rnd="embedding_path:$EMB,p_drop:0.1,p_nbr:0.2,max_neighbors:4,tau:0.1,random_neighbors:true"
+CTRL_imfree_do="embedding_path:$EMB,p_drop:0.0,p_nbr:0.0,max_neighbors:4,tau:0.1,row_dropout:0.3"
+ctrl() { local v="CTRL_$1"; echo "${!v}"; }
+train_mo() { case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;;
+  fc|im_drop|im_nbr|im_rnd|imfree_do) echo "model.item_memory={$(ctrl "$1")}" ;; im) echo "model.item_memory={$IMBASE}" ;;
   imc_r*|imc_h*) echo "model.item_memory={$IMBASE,consistency_weight:0.1$(size_opts "$1")}" ;;
   imc) echo "model.item_memory={$IMBASE,consistency_weight:0.1}" ;; ims) echo "model.item_memory={$IMBASE,$SCORE}" ;;
   imsc) echo "model.item_memory={$IMBASE,$SCORE,consistency_weight:0.1}" ;;
   imfree) echo "model.item_memory={$IMFREE}" ;; *) echo "bad arch $1" >&2; exit 1 ;; esac; }
 # at unlearn / eval time: consistency is training-only (as in run_item_memory_beauty.sh)
 eval_mo() { local extra="${2:-}"; case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;;
+  fc|im_drop|im_nbr|im_rnd|imfree_do) echo "model.item_memory={$(ctrl "$1")${extra:+,$extra}}" ;;
   imc_r*|imc_h*) echo "model.item_memory={$IMBASE$(size_opts "$1")${extra:+,$extra}}" ;;
   im|imc) echo "model.item_memory={$IMBASE${extra:+,$extra}}" ;;
   imfree) echo "model.item_memory={$IMFREE${extra:+,$extra}}" ;;
@@ -251,6 +262,8 @@ if [ "$STAGE" = cleaneval ]; then
   for v in "${vs[@]}"; do
     extra=""; [ "$v" = null ] && extra="eval_pathway:nulltoken"
     [ "$v" = int8 ] || [ "$v" = fp16 ] && extra="eval_quant:$v"
+    # cold: items never seen in training read the mix of their content neighbours' rows
+    [ "$v" = cold ] && extra="cold_counts_path:embeddings/item_counts/${DS}.pt"
     mo=$(eval_mo "$ARCH" "$extra"); [ "$TOKENIZER" = letter ] && mo="${mo/model.item_memory=/+model.item_memory=}"; out="logs/diagnose/itemmem_clean/${DS}_${ARCH}${estok}_s${DSEED}_${v}${ctok}${btok}"
     # single-quoted for the --wrap shell: unquoted, its {a,b,...} is brace-expanded into separate
     # words and the model gets a broken item_memory (every memory-off eval failed before 10-28)

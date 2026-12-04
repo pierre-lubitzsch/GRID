@@ -78,6 +78,7 @@ class ItemExemplarMemory(nn.Module):
         tail_nbr_idx: torch.Tensor | None = None,
         tail_nbr_sim: torch.Tensor | None = None,
         eval_quant: str = "none",
+        row_dropout: float = 0.0,
     ) -> None:
         """Memory-size options (2026-11-25, the memory-reduction study; all default off):
 
@@ -127,6 +128,9 @@ class ItemExemplarMemory(nn.Module):
         nn.init.normal_(self.values.weight, std=float(init_scale))
         self.null_value = nn.Parameter(torch.zeros(r))
         self.adapter = nn.Linear(r, dim)  # h_psi in MUNKEY
+        # row_dropout (2026-12-04 control): standard dropout on the entry before the adapter,
+        # the conventional regularizer for a plain ID-embedding table (imfree_do)
+        self.row_dropout = nn.Dropout(float(row_dropout)) if row_dropout else nn.Identity()
         # Output side (optional, see enable_item_score): s_i(h) = <h, W_out v_i>,
         # so an item's own entry also shapes how strongly IT is recommended.
         self.out_proj: nn.Linear | None = None
@@ -294,7 +298,7 @@ class ItemExemplarMemory(nn.Module):
                 v = torch.where(u < self.p_drop + self.p_nbr, self._neighbor_average(ids), v)
             if self.p_drop > 0:
                 v = torch.where(u < self.p_drop, self.null_value.to(v.dtype).expand_as(v), v)
-        return self.adapter(v) * valid.unsqueeze(-1).to(v.dtype)
+        return self.adapter(self.row_dropout(v)) * valid.unsqueeze(-1).to(v.dtype)
 
 
 def build_item_memory(
@@ -311,6 +315,10 @@ def build_item_memory(
     head_frac: float = 1.0,
     counts_path: str | None = None,
     eval_quant: str = "none",
+    frozen_content: bool = False,
+    random_neighbors: bool = False,
+    row_dropout: float = 0.0,
+    seed: int = 0,
 ) -> ItemExemplarMemory:
     """Load the frozen item embeddings, find neighbours, build the memory.
 
@@ -324,6 +332,16 @@ def build_item_memory(
             f"{embedding_path} must be indexed by item id"
         )
     idx, sim = nearest_items(emb, int(max_neighbors))
+    if random_neighbors:
+        # control (2026-12-04): neighbour substitution with RANDOM items (fixed per item) instead
+        # of the content kNN, equal weights
+        g = torch.Generator().manual_seed(int(seed))
+        idx = torch.randint(0, num_items, idx.shape, generator=g)
+        sim = torch.ones_like(sim)
+    if frozen_content:
+        # control (2026-12-04): rows = the FROZEN content embedding (the one the SIDs are
+        # quantized from), L2-normalized; only the adapter (emb_dim -> dim) is learned
+        row_dim = int(emb.size(1))
     head = tidx = tsim = None
     if float(head_frac) < 1.0:
         if not counts_path:
@@ -341,11 +359,16 @@ def build_item_memory(
         for s0 in range(0, num_items, 4096):
             sv, si = (e[s0:s0 + 4096] @ eh.T).topk(K, dim=-1)
             tidx[s0:s0 + 4096], tsim[s0:s0 + 4096] = si, sv
-    return ItemExemplarMemory(
+    mem = ItemExemplarMemory(
         num_items, dim, idx, sim, p_drop=p_drop, p_nbr=p_nbr, tau=tau, init_scale=init_scale,
         recipe=recipe, row_dim=row_dim, head_ids=head, tail_nbr_idx=tidx, tail_nbr_sim=tsim,
-        eval_quant=eval_quant,
+        eval_quant=eval_quant, row_dropout=row_dropout,
     )
+    if frozen_content:
+        with torch.no_grad():
+            mem.values.weight.copy_(F.normalize(emb.float(), dim=-1))
+        mem.values.weight.requires_grad_(False)
+    return mem
 
 
 def build_user_memory(
