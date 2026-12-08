@@ -130,6 +130,15 @@ CTRL_liger="embedding_path:$EMB,p_drop:0.0,p_nbr:0.0,max_neighbors:4,tau:0.1,fro
 # imc_split = row cut into one chunk per level (no extra parameters)
 CTRL_imc_lvl="$IMBASE,consistency_weight:0.1,level_mode:adapter"
 CTRL_imc_split="$IMBASE,consistency_weight:0.1,level_mode:split"
+# mixing-mechanism tests on im (2026-12-08): noise / mean row instead of other rows, mixing
+# probability 0.1 / 0.4 / 0.6 (default 0.2), one random item instead of an average of 1..4
+_MX="embedding_path:$EMB,p_drop:0.1,max_neighbors:4,tau:0.1"
+CTRL_im_noise="$_MX,p_nbr:0.2,mix_mode:noise"
+CTRL_im_mean="$_MX,p_nbr:0.2,mix_mode:mean"
+CTRL_im_p01="$_MX,p_nbr:0.1"
+CTRL_im_p04="$_MX,p_nbr:0.4"
+CTRL_im_p06="$_MX,p_nbr:0.6"
+CTRL_im_rnd1="$_MX,p_nbr:0.2,random_neighbors:true,mix_k:1"
 ctrl() { local v="CTRL_$1"; echo "${!v}"; }
 # ComeIR baseline (arXiv 2605.11447; src/models/components/network_blocks/comeir_memory.py):
 # comeir = 192 rows per hash head (1.6M params on Beauty, matched to the item memory's 1.57M);
@@ -138,7 +147,7 @@ COMEIR_ROWS_comeir=192; COMEIR_ROWS_comeir_l=8192
 comeir_mo() { local v="COMEIR_ROWS_$1"; echo "+model.comeir_memory={embedding_path:$EMB,rows:${!v}}"; }
 train_mo() { case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;; plainwide2) echo "$WIDE2" ;;
   comeir|comeir_l) comeir_mo "$1" ;;
-  fc|im_drop|im_nbr|im_rnd|imfree_do|liger|imc_lvl|imc_split) echo "model.item_memory={$(ctrl "$1")}" ;; im) echo "model.item_memory={$IMBASE}" ;;
+  fc|im_drop|im_nbr|im_rnd|imfree_do|liger|imc_lvl|imc_split|im_noise|im_mean|im_p01|im_p04|im_p06|im_rnd1) echo "model.item_memory={$(ctrl "$1")}" ;; im) echo "model.item_memory={$IMBASE}" ;;
   imc_r*|imc_h*) echo "model.item_memory={$IMBASE,consistency_weight:0.1$(size_opts "$1")}" ;;
   imc) echo "model.item_memory={$IMBASE,consistency_weight:0.1}" ;; ims) echo "model.item_memory={$IMBASE,$SCORE}" ;;
   imsc) echo "model.item_memory={$IMBASE,$SCORE,consistency_weight:0.1}" ;;
@@ -146,7 +155,7 @@ train_mo() { case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;; plainwide
 # at unlearn / eval time: consistency is training-only (as in run_item_memory_beauty.sh)
 eval_mo() { local extra="${2:-}"; case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;; plainwide2) echo "$WIDE2" ;;
   comeir|comeir_l) comeir_mo "$1" ;;
-  fc|im_drop|im_nbr|im_rnd|imfree_do|liger) echo "model.item_memory={$(ctrl "$1")${extra:+,$extra}}" ;;
+  fc|im_drop|im_nbr|im_rnd|imfree_do|liger|im_noise|im_mean|im_p01|im_p04|im_p06|im_rnd1) echo "model.item_memory={$(ctrl "$1")${extra:+,$extra}}" ;;
   imc_lvl|imc_split) echo "model.item_memory={$(ctrl "$1" | sed 's/,consistency_weight:0.1//')${extra:+,$extra}}" ;;
   imc_r*|imc_h*) echo "model.item_memory={$IMBASE$(size_opts "$1")${extra:+,$extra}}" ;;
   im|imc) echo "model.item_memory={$IMBASE${extra:+,$extra}}" ;;

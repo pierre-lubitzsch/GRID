@@ -81,6 +81,8 @@ class ItemExemplarMemory(nn.Module):
         row_dropout: float = 0.0,
         level_mode: str = "none",
         num_levels: int = 4,
+        mix_mode: str = "rows",
+        mix_k: int = 0,
     ) -> None:
         """Memory-size options (2026-11-25, the memory-reduction study; all default off):
 
@@ -133,6 +135,15 @@ class ItemExemplarMemory(nn.Module):
         #   none     one adapter, the same vector added to every SID token (default)
         #   adapter  one adapter per level: token l gets A_l(v)            (+(L-1)(r*dim+dim) params)
         #   split    the row is cut into L chunks, chunk l -> its own adapter -> token l (r % L == 0)
+        # mixing-mechanism tests (2026-12-08): what replaces the row in a mixing step.
+        #   rows   mix of other items' rows (default; kNN or random_neighbors)
+        #   noise  Gaussian noise with the row's norm (no other items at all)
+        #   mean   the mean of all rows (a data-dependent "null" vector)
+        # mix_k > 0: always mix exactly mix_k items (default 0: uniform in 1..K)
+        self.mix_mode = str(mix_mode).lower()
+        if self.mix_mode not in ("rows", "noise", "mean"):
+            raise ValueError(f"mix_mode must be rows|noise|mean, got {mix_mode!r}")
+        self.mix_k = int(mix_k)
         self.level_mode = str(level_mode).lower()
         self.num_levels = int(num_levels)
         if self.level_mode == "none":
@@ -257,9 +268,19 @@ class ItemExemplarMemory(nn.Module):
         return (v * hh).sum(-1) * valid.to(v.dtype)
 
     def _neighbor_average(self, ids: torch.Tensor) -> torch.Tensor:
+        if self.mix_mode == "noise":
+            own = self._rows(ids).detach()
+            nrm = own.norm(dim=-1, keepdim=True) / max(own.size(-1), 1) ** 0.5
+            return torch.randn_like(own) * nrm
+        if self.mix_mode == "mean":
+            w = self._table().detach()
+            return w.mean(0).expand(*ids.shape, w.size(-1))
         nid = self.neighbor_idx[ids]  # (..., K)
         sim = self.neighbor_sim[ids]
-        k = torch.randint(1, self.max_neighbors + 1, ids.shape, device=ids.device)
+        if self.mix_k > 0:
+            k = torch.full(ids.shape, min(self.mix_k, self.max_neighbors), device=ids.device)
+        else:
+            k = torch.randint(1, self.max_neighbors + 1, ids.shape, device=ids.device)
         keep = torch.arange(self.max_neighbors, device=ids.device) < k.unsqueeze(-1)
         w = torch.softmax((sim / self.tau).masked_fill(~keep, -float("inf")), dim=-1)
         return (self._rows(nid).detach() * w.unsqueeze(-1)).sum(-2)
@@ -361,6 +382,8 @@ def build_item_memory(
     seed: int = 0,
     level_mode: str = "none",
     num_levels: int = 4,
+    mix_mode: str = "rows",
+    mix_k: int = 0,
 ) -> ItemExemplarMemory:
     """Load the frozen item embeddings, find neighbours, build the memory.
 
@@ -405,6 +428,7 @@ def build_item_memory(
         num_items, dim, idx, sim, p_drop=p_drop, p_nbr=p_nbr, tau=tau, init_scale=init_scale,
         recipe=recipe, row_dim=row_dim, head_ids=head, tail_nbr_idx=tidx, tail_nbr_sim=tsim,
         eval_quant=eval_quant, row_dropout=row_dropout, level_mode=level_mode, num_levels=num_levels,
+        mix_mode=mix_mode, mix_k=mix_k,
     )
     if frozen_content:
         with torch.no_grad():

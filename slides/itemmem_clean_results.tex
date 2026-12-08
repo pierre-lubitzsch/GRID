@@ -517,9 +517,9 @@ frozen content rows (adapter only)  & +5\% & \up{\textbf{+15\%}} & +6\% \\
   \item \textbf{Content is already in the SIDs} (quantized from the same
         embedding), so a neighbor's row adds little; frozen content rows
         give only +5 to 6\% on Beauty / Toys.
-  \item \textbf{Possible tests:} Gaussian noise instead of mixing; the mean
-        row instead of the null token; mixing probability 0.1 / 0.2 / 0.4;
-        one random item vs.\ an average of 1 to 4.
+  \item \textbf{Tests running} (Beauty, Toys, 5 seeds): Gaussian noise or
+        the mean row instead of other rows; mixing probability 0.1 / 0.4 /
+        0.6 (default 0.2); one random item vs.\ an average of 1 to 4.
 \end{itemize}
 \end{frame}
 
@@ -714,8 +714,8 @@ BERT4Rec (full-softmax CE)& .0320 & .0199 & .0281 \\
         (3 datasets, 5 seeds), per-level injection (one adapter per SID
         level, or one row chunk per level; Beauty, Toys), matched Sports
         capacity control.
-  \item \textbf{To decide:} mechanism tests for row mixing (noise, mean
-        row, mixing probability).
+  \item \textbf{Running:} mechanism tests for row mixing (noise, mean row,
+        mixing probability, one random item; 60 runs).
   \item \textbf{Later:} next basket (Instacart, needs a manual download);
         forget-only F+R; clone-append attack.
 \end{enumerate}

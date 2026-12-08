@@ -843,6 +843,9 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
                 # per-level injection (2026-12-04): none | adapter | split
                 level_mode=str(im.get("level_mode", "none")),
                 num_levels=int(self.num_hierarchies),
+                # mixing-mechanism tests (2026-12-08)
+                mix_mode=str(im.get("mix_mode", "rows")),
+                mix_k=int(im.get("mix_k", 0)),
             )
             # Cold-item fallback (eval option, 2026-12-04): items with zero training count
             # (cold_counts_path: scripts/item_train_counts.py) never trained their row; mark

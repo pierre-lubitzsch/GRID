@@ -130,7 +130,10 @@ effect is regularization, not content sharing. Because the SIDs are quantized fr
 embedding, the memory might only restore what quantization lost: rows fixed to the frozen content
 embedding (only the adapter is learned) recover a small part of the gain on Beauty and Toys
 (+5 to 6\%), but are the best variant on Sports (+15\%), where learned rows help least; there the
-content signal, not item-specific rows, is what helps. \todo{all rows 5 seeds; significance.}
+content signal, not item-specific rows, is what helps. \todo{all rows 5 seeds; significance.
+Mechanism tests running (Beauty, Toys, 5 seeds): Gaussian noise of the row's norm or the mean row
+instead of other items' rows, mixing probability 0.1 / 0.4 / 0.6, and a single random item instead of
+an average of 1--4.}
 
 \subsection{How small can the memory be?}
 \label{sec:size}
