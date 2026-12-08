@@ -846,7 +846,10 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
                 # mixing-mechanism tests (2026-12-08)
                 mix_mode=str(im.get("mix_mode", "rows")),
                 mix_k=int(im.get("mix_k", 0)),
+                align=float(im.get("align_weight", 0.0)) > 0,
             )
+            # FLASH-style semantic alignment of the memory rows (2026-12-08), weight lambda
+            self._item_align_weight = float(im.get("align_weight", 0.0))
             # Cold-item fallback (eval option, 2026-12-04): items with zero training count
             # (cold_counts_path: scripts/item_train_counts.py) never trained their row; mark
             # them deleted so their entry is the mix of their non-cold content neighbours'
@@ -1681,6 +1684,8 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
             mem = self.item_memory(item_ids, drop_mask=torch.ones_like(item_ids, dtype=torch.bool))
         else:
             mem = self.item_memory(item_ids)  # (batch, n_items, d)
+        if self.training and getattr(self, "_item_align_weight", 0.0) > 0:
+            self._align_item_ids = item_ids
         emb_items = embeds.view(batch, n_items, num_hierarchies, embeds.size(-1))
         if mem.dim() == 3:  # one vector per item, added to all its SID tokens
             mem = mem.unsqueeze(2)
@@ -3077,6 +3082,10 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
             )
         if getattr(self, "_liger_weight", 0.0) > 0:
             loss = loss + self._liger_weight * self._liger_loss(model_output[:, 0], fut_ids)
+        if self.training and getattr(self, "_item_align_weight", 0.0) > 0 \
+                and getattr(self, "_align_item_ids", None) is not None:
+            loss = loss + self._item_align_weight * self.item_memory.align_loss(self._align_item_ids)
+            self._align_item_ids = None
         return model_output, loss
 
     def _item_consistency_loss(self, model_input, fut_ids, own_output) -> torch.Tensor:

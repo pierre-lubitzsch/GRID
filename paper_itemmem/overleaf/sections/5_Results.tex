@@ -17,9 +17,9 @@ gain N@10 (\method{}) & \multicolumn{4}{c}{\up{+20.3\%} (5/5 seeds)} & \multicol
 \midrule
 TIGER (paper)~\citep{tiger} & .0454 & .0321 & .0648 & .0384 & .0264 & .0181 & .0400 & .0225 & .0521 & .0371 & .0712 & .0432 \\
 \midrule
-\multicolumn{13}{l}{\emph{ID-based, full-softmax cross-entropy (not generative)}} \\
-SASRec            & .0524 & .0358 & .0761 & .0435 & .0297 & .0173 & .0463 & .0227 & .0581 & .0396 & .0818 & .0473 \\
-BERT4Rec          & .0383 & .0236 & .0645 & .0320 & .0236 & .0149 & .0390 & .0199 & .0346 & .0204 & .0584 & .0281 \\
+\multicolumn{13}{l}{\emph{ID-based, as reported with TIGER~\citep{tiger}}} \\
+SASRec            & .0387 & .0249 & .0605 & .0318 & .0233 & .0154 & .0350 & .0192 & .0463 & .0306 & .0675 & .0374 \\
+BERT4Rec          & .0203 & .0124 & .0347 & .0170 & .0115 & .0075 & .0191 & .0099 & .0116 & .0071 & .0203 & .0099 \\
 \todo{ComeIR, LIGER} & & & & & & & & & & & & \\
 \bottomrule
 \end{tabular}
@@ -27,7 +27,8 @@ BERT4Rec          & .0383 & .0236 & .0645 & .0320 & .0236 & .0149 & .0390 & .019
 dropout and neighbour substitution; \method{}-C adds the consistency loss. Our TIGER is below the
 published TIGER numbers on all three datasets, and \method{} exceeds them only on Beauty; we compare
 methods within one implementation and recipe. The repository recipe (appendix,
-Table~\ref{tab:es}) gives the same picture. SASRec and BERT4Rec: mean of 5 seeds, same splits.}
+Table~\ref{tab:es}) gives the same picture. SASRec and BERT4Rec: numbers reported in~\citet{tiger};
+versions trained by us with full-softmax cross-entropy are in Table~\ref{tab:idrec}.}
 \label{tab:main}
 \end{table*}
 
@@ -37,10 +38,11 @@ is large and holds in every seed (pooled over datasets: +18.8\%, 95\% CI [14.0, 
 Wilcoxon $p=1.2\cdot 10^{-4}$). On Sports it is smaller and not significant under the repository
 recipe (+5.9\%, CI crossing 0). The consistency loss changes accuracy by $-0.8$ to $+0.4\%$
 (not significant); its use is robustness when entries are missing (Section~\ref{sec:coldstart}).
-A tuned SASRec trained with full-softmax cross-entropy is stronger than every generative model here,
-as reported elsewhere for these datasets; \method{} narrows the gap from 23 to 7\% on Beauty and from
-36 to 19\% on Toys (N@10). Our claim concerns generative recommenders, whose other advantages
-(a fixed-size vocabulary, generation over a catalogue) motivate them.
+Against the SASRec and BERT4Rec results reported with TIGER, \method{} is better in NDCG on all three
+datasets (on Toys, its recall is slightly below SASRec). A SASRec trained by us with full-softmax
+cross-entropy and tuned on validation is stronger than every generative model here
+(Table~\ref{tab:idrec}); \method{} narrows that gap from 23 to 7\% on Beauty and from 36 to 19\% on
+Toys (N@10). Our claim concerns generative recommenders.
 
 \subsection{Where the gain comes from}
 \begin{table}[t]

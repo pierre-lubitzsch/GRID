@@ -322,7 +322,8 @@ TIGER                       & .0337 & .0188 & .0304 \\
 TIGER + memory              & \textbf{.0404} & \textbf{.0208} & \textbf{.0381} \\
 gain (seeds)                & \up{+20\%} (5/5) & +11\% (4/5) & \up{+25\%} (5/5) \\
 \midrule
-SASRec (ID-based, CE)       & .0435 & .0227 & .0473 \\
+SASRec (reported in TIGER)  & .0318 & .0192 & .0374 \\
+SASRec (ours, full-softmax CE) & .0435 & .0227 & .0473 \\
 \bottomrule
 \end{tabular}
 
@@ -332,8 +333,9 @@ SASRec (ID-based, CE)       & .0435 & .0227 & .0473 \\
   \item Pooled over 3 datasets $\times$ 5 seeds: +18.8\% [14.0, 23.2],
         14/15, Wilcoxon $p=1.2\cdot10^{-4}$. Same on poisoned data (15 cells
         each on Beauty and Toys, $p\le10^{-4}$).
-  \item Tuned SASRec stays ahead; the memory narrows the gap for generative
-        models (Beauty 23 $\rightarrow$ 7\%, Toys 36 $\rightarrow$ 19\%).
+  \item Better than the SASRec reported with TIGER (NDCG); a SASRec we tuned
+        with full-softmax CE stays ahead; the memory narrows that gap
+        (Beauty 23 $\rightarrow$ 7\%, Toys 36 $\rightarrow$ 19\%).
 \end{itemize}
 \end{frame}
 

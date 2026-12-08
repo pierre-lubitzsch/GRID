@@ -31,9 +31,9 @@ target, not of the history (Table~\ref{tab:histtarget}).
 loss, and half of the memory or an int8 copy keeps the gain (Table~\ref{tab:size}).
 \item \textbf{It complements coarse identifiers:} the gain shrinks as identifiers get richer
 (TIGER $>$ LETTER $>$ RPG), which also says when not to use it (Table~\ref{tab:backbones}).
-\item \textbf{It closes part of the gap to ID-based models:} a tuned SASRec trained with
-full-softmax cross-entropy remains stronger on these datasets, and \method{} narrows the gap for
-generative recommenders (Table~\ref{tab:main}).
+\item \textbf{It makes TIGER competitive with ID-based models:} \method{} exceeds the SASRec and
+BERT4Rec results reported with TIGER in NDCG; a SASRec we trained with full-softmax cross-entropy
+remains stronger, and \method{} narrows that gap (Table~\ref{tab:main}, Appendix).
 \item \textbf{It is compatible with unlearning} (Section~\ref{sec:unlearning}).
 \end{itemize}
 

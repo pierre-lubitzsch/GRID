@@ -184,6 +184,16 @@ class ItemExemplarMemory(nn.Module):
         m = valid.to(y.dtype).unsqueeze(-1)
         return y * (m.unsqueeze(-1) if y.dim() == v.dim() + 1 else m)
 
+    def align_loss(self, item_ids: torch.Tensor) -> torch.Tensor:
+        """FLASH-style semantic alignment (arXiv 2610.07402, Eq. 6) on the memory rows:
+        mean over the distinct valid items of 1 - cos(v_i, phi(x_i)), x_i the frozen content
+        embedding. Needs enable_align() (build_item_memory(align=True))."""
+        ids = item_ids[item_ids >= 0].unique()
+        if ids.numel() == 0:
+            return self.values.weight.sum() * 0.0
+        v = self._rows(ids)
+        return (1.0 - F.cosine_similarity(v, self.align_proj(self.content[ids]), dim=-1)).mean()
+
     def _table(self) -> torch.Tensor:
         w = self.values.weight
         if self.training or self.eval_quant == "none":
@@ -384,6 +394,7 @@ def build_item_memory(
     num_levels: int = 4,
     mix_mode: str = "rows",
     mix_k: int = 0,
+    align: bool = False,
 ) -> ItemExemplarMemory:
     """Load the frozen item embeddings, find neighbours, build the memory.
 
@@ -430,6 +441,10 @@ def build_item_memory(
         eval_quant=eval_quant, row_dropout=row_dropout, level_mode=level_mode, num_levels=num_levels,
         mix_mode=mix_mode, mix_k=mix_k,
     )
+    if align:
+        # FLASH-style alignment (2026-12-08): frozen content embeddings + a learned projector
+        mem.register_buffer("content", F.normalize(emb.float(), dim=-1), persistent=False)
+        mem.align_proj = nn.Linear(int(emb.size(1)), int(mem.values.weight.size(1)), bias=False)
     if frozen_content:
         with torch.no_grad():
             mem.values.weight.copy_(F.normalize(emb.float(), dim=-1))

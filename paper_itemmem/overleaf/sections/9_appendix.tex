@@ -17,5 +17,23 @@ TIGER       & .0396 & .0268 & .0580 & .0328 & .0204 & .0134 & .0310 & .0168 & .0
 \label{tab:es}
 \end{table}
 
+\section{ID-based baselines trained with full-softmax cross-entropy}
+\begin{table}[h]
+\centering
+\footnotesize
+\begin{tabular}{l cccc cccc cccc}
+\toprule
+ & \multicolumn{4}{c}{Beauty} & \multicolumn{4}{c}{Sports} & \multicolumn{4}{c}{Toys} \\
+ & R@5 & N@5 & R@10 & N@10 & R@5 & N@5 & R@10 & N@10 & R@5 & N@5 & R@10 & N@10 \\
+\midrule
+SASRec   & .0524 & .0358 & .0761 & .0435 & .0297 & .0173 & .0463 & .0227 & .0581 & .0396 & .0818 & .0473 \\
+BERT4Rec & .0383 & .0236 & .0645 & .0320 & .0236 & .0149 & .0390 & .0199 & .0346 & .0204 & .0584 & .0281 \\
+\bottomrule
+\end{tabular}
+\caption{SASRec and BERT4Rec trained by us on the same splits with full-softmax cross-entropy, tuned on
+Beauty validation (SASRec: hidden 256, dropout 0.2; BERT4Rec: hidden 64, dropout 0.2), mean of 5 seeds.}
+\label{tab:idrec}
+\end{table}
+
 \section{Statistics}
 \todo{full paired-test tables (bootstrap CI, Wilcoxon, $t$-test) for every comparison.}
