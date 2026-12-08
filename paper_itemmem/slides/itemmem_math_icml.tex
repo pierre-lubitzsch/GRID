@@ -26,20 +26,18 @@
 \maketitle
 
 % ---------------------------------------------------------------------------
-\begin{frame}{The claim in one slide}
+\begin{frame}{Item memory short pitch}
 \begin{itemize}
-  \item Generative recommenders describe items by \textbf{quantized} codes;
-        rare items are poorly represented because their codes are
+  \item Generative recommenders describe items by quantized codes.
+        Rare items are poorly represented because their codes are
         dominated by popular items.
-  \item We add one \textbf{explicit} vector per item. Unregularized, it
-        overfits; with a \textbf{stochastic replacement} regularizer it
+  \item We add one explicit learnable vector per item. Unregularized, it
+        overfits, with a regularized version it
         improves TIGER by 15 to 26\% (Beauty, Toys), mostly on rare items.
-  \item The regularizer has a simple second-order interpretation: a
-        \textbf{curvature penalty along the spread of the memory rows}.
+  \item The regularizer has a second-order interpretation: a
+        curvature penalty along the spread of the memory rows.
         This predicts our ablations, including the surprising one: random
-        items work as well as content neighbors.
-  \item The question is general (explicit memory for quantized
-        representations), which is why we argue for \textbf{ICML}.
+        items work as well as content neighbors (regularization with different items is more important than the semantic similarity of the items used)
 \end{itemize}
 \end{frame}
 
@@ -202,7 +200,7 @@ random mixing & +14.6\% & +25.0\% \\
         for random pairs), but their \emph{learned rows} are almost as
         unrelated as random rows: content is already in the codes, the
         rows store what the codes do not.
-  \item Hence kNN mixing $\approx$ random mixing, as observed.
+  % \item Hence kNN mixing $\approx$ random mixing, as observed.
 \end{itemize}
 \end{frame}
 
@@ -298,16 +296,15 @@ RPG (OPQ)         & 32, nearly unique  & .0401 $\rightarrow$ .0402 & +0\% \\
 \begin{frame}{Capacity, compression, cost}
 \small
 \begin{itemize}
-  \item \textbf{Not capacity:} the same $Nr+rd$ parameters as wider FFNs:
-        $-3$ / $-1$ / $-4$\% (Beauty / Sports / Toys); as an unregularized
-        table: $-1$ / $-22$ / +6\%.
-  \item \textbf{Low rank suffices:} $r=64$ keeps 90 to 116\% of the gain;
+  \item \textbf{Do more parameters give the same gain as using our approach?} the same $Nr+rd$ parameters as wider FFNs:
+        $-3$ / $-1$ / $-4$\% (Beauty / Sports / Toys); without regularized training for item memory: $-1$ / $-22$ / +6\%.
+  \item \textbf{How many item embeddings with how many dimensions do we need?} $r=64$ keeps 90 to 116\% of the gain;
         rows for the top 50\% of items only (others: mix of nearest rows)
         likewise. With int8 rows ($\pm0.4\%$): about $8\times$ smaller.
-  \item \textbf{No inference cost:} one gather and one $r\times d$ product
+  \item \textbf{What inference cost do we have?} one gather and one $r\times d$ product
         per history item; Beauty test evaluation 262 to 274\,s for TIGER and
         the memory alike.
-  \item \textbf{Training:} unchanged without consistency; +20 to 25\% with
+  \item \textbf{How does training change?} unchanged apart from the consistency loss $\to$ +20 to 25\% with
         it (second forward pass).
 \end{itemize}
 \end{frame}
