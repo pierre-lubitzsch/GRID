@@ -1,0 +1,19 @@
+% =====================================================================
+\section{Related work}
+\paragraph{Generative recommendation with SIDs.} TIGER~\citep{tiger} introduced RQ-VAE semantic IDs
+and autoregressive decoding. LETTER~\citep{letter} learns the tokenizer with collaborative and
+diversity regularization; ETEGRec~\citep{etegrec} trains tokenizer and recommender jointly;
+ActionPiece~\citep{actionpiece} makes tokens context-dependent; RPG~\citep{rpg} predicts long,
+unordered SIDs in parallel. GRID~\citep{grid} is the open framework our implementation builds on.
+GLoSS~\citep{gloss} generates item text with an LLM and retrieves by dense search.
+\paragraph{Hybrids of IDs, content and memory.} ComeIR~\citep{comeir} is the closest prior work:
+it augments SID-token embeddings with a conditional memory indexed by hashed SID n-grams and reports
+that larger memories help. Our memory is indexed by the item itself, not by hashed SID prefixes.
+LIGER~\citep{liger} combines generative and dense retrieval and reports better cold-start
+recommendation; DiscRec~\citep{discrec} separates semantic and collaborative signals.
+MUNKEY~\citep{munkey} uses a per-instance exemplar memory with pathway dropout so that instances
+can be deleted by removing their keys; our regularizers are adapted from it.
+\paragraph{ID-based sequential recommenders.} SASRec~\citep{sasrec} and BERT4Rec~\citep{bert4rec}
+remain strong baselines when tuned and trained with a full-softmax cross-entropy
+loss~\citep{todo_sasrec_tuned}; we report both.
+

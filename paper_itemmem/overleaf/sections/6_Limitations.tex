@@ -1,0 +1,8 @@
+\section{Limitations}
+Our TIGER is weaker than the published one on Sports and Toys, so absolute numbers are not
+state of the art; the comparisons are within one implementation. The gain is small on Sports, small
+on LETTER and absent on RPG. A tuned SASRec is stronger than every generative model we train. The
+memory does not make new items recommendable. The consistency loss does not improve accuracy. The
+poisoned runs use a fixed 4000-step budget while the clean runs early-stop, and the attack on Toys is
+weak (TIGER SH@10 .0014 before unlearning).
+

@@ -1,0 +1,21 @@
+
+\section{Repository recipe}
+\begin{table}[h]
+\centering
+\footnotesize
+\begin{tabular}{l cccc cccc cccc}
+\toprule
+ & \multicolumn{4}{c}{Beauty} & \multicolumn{4}{c}{Sports} & \multicolumn{4}{c}{Toys} \\
+ & R@5 & N@5 & R@10 & N@10 & R@5 & N@5 & R@10 & N@10 & R@5 & N@5 & R@10 & N@10 \\
+\midrule
+TIGER       & .0396 & .0268 & .0580 & .0328 & .0204 & .0134 & .0310 & .0168 & .0368 & .0247 & .0539 & .0302 \\
+\method{}   & .0448 & .0316 & .0631 & .0376 & .0213 & .0142 & .0319 & .0177 & .0449 & .0322 & .0620 & .0377 \\
+\method{}-C & .0455 & .0319 & .0634 & .0377 & .0214 & .0143 & .0314 & .0175 & .0459 & .0324 & .0637 & .0381 \\
+\bottomrule
+\end{tabular}
+\caption{GRID repository recipe (RQ-VAE SIDs, Adam $10^{-3}$, batch 1024), 5 seeds.}
+\label{tab:es}
+\end{table}
+
+\section{Statistics}
+\todo{full paired-test tables (bootstrap CI, Wilcoxon, $t$-test) for every comparison.}

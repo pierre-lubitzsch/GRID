@@ -1,0 +1,39 @@
+% =====================================================================
+\section{Introduction}
+Generative retrieval turns recommendation into sequence generation: each item is mapped to a short
+tuple of discrete tokens, a semantic ID (SID), and an encoder--decoder generates the SID of the next
+item~\citep{tiger}. SIDs are obtained by quantizing a content embedding, typically with a residual
+quantizer~\citep{rqvae}; this shares parameters across items with similar content, keeps the
+vocabulary small and lets the model generalize to items with few interactions. The price is that
+an item is represented \emph{only} through codes it shares with other items. For a popular item the
+sequence context disambiguates it; for a rare item the shared codes are dominated by the popular
+items that use them.
+
+Item-ID embeddings, the classical alternative, give every item its own parameters but overfit
+rare items and were precisely what SIDs were meant to replace. Recent work therefore mixes both:
+ComeIR rebuilds SID-token embeddings from a hashed conditional memory~\citep{comeir}, LIGER adds
+dense retrieval to generative retrieval~\citep{liger}, and LETTER and RPG learn better or longer
+identifiers~\citep{letter,rpg}.
+
+We study the simplest hybrid: one learned vector per item, added to the input embeddings of the
+item's SID tokens, and ask what makes it work. Our findings:
+\begin{itemize}
+\item \textbf{A per-item memory helps, if it is regularized.} With pathway dropout to a learned
+null token and, above all, mixing of each row with other items' rows during training, it improves
+TIGER on all three Amazon datasets under two training recipes (Table~\ref{tab:main}). Without the
+regularizers the same table does not help, and neither does spending its parameters on wider
+feed-forward layers (Table~\ref{tab:capacity}). Mixing with \emph{random} items works as well as
+mixing with content neighbours, so the mixing acts as a regularizer, not as content sharing.
+\item \textbf{The gain comes from rare items} (Table~\ref{tab:buckets}): +77 to 110\% NDCG@10 on the
+rarest third of test targets, +2 to 10\% on the most popular third. It depends on the rarity of the
+target, not of the history (Table~\ref{tab:histtarget}).
+\item \textbf{It is cheap:} 7.6\% more parameters, no extra training time without the consistency
+loss, and half of the memory or an int8 copy keeps the gain (Table~\ref{tab:size}).
+\item \textbf{It complements coarse identifiers:} the gain shrinks as identifiers get richer
+(TIGER $>$ LETTER $>$ RPG), which also says when not to use it (Table~\ref{tab:backbones}).
+\item \textbf{It closes part of the gap to ID-based models:} a tuned SASRec trained with
+full-softmax cross-entropy remains stronger on these datasets, and \method{} narrows the gap for
+generative recommenders (Table~\ref{tab:main}).
+\item \textbf{It is compatible with unlearning} (Section~\ref{sec:unlearning}).
+\end{itemize}
+
