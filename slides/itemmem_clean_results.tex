@@ -15,9 +15,9 @@
 \newcommand{\dn}[1]{\textcolor{red!70!black}{#1}}
 \newcommand{\na}{\textcolor{gray}{n/a}}
 
-\title{Item Memory vs.\ Plain TIGER}
-\subtitle{Clean-data study and architecture ablation on poisoned data}
-\date{November 16, 2026}
+\title{Beyond Semantic IDs: Regularized Explicit Item Memory}
+\subtitle{Item memory for TIGER: clean study, controls, baselines, poisoned data}
+\date{December 8, 2026}
 
 \begin{document}
 
@@ -50,7 +50,9 @@ $d_{\text{model}}=128$, 4 semantic-ID tokens per item, beam search).
 \textbf{im}     & plain + \textbf{item memory}: one learned 128-d vector per
                   item, mapped by a small adapter and added to that item's
                   input token embeddings. Trained with memory dropout (10\%
-                  null vector) and neighbor mixing (20\%, text-embedding kNN). \\
+                  null vector) and row mixing (20\%: the row is replaced by a
+                  mix of 1 to 4 other items' rows; text-embedding kNN by
+                  default, random items work equally well). \\
 \textbf{imc}    & im + a \textbf{consistency} loss (KL, weight 0.1) that keeps
                   predictions with and without memory close. \\
 \textbf{imfree} & im \textbf{without} dropout and neighbor mixing. Capacity
@@ -257,7 +259,8 @@ score only (control)     & \up{+7.9}  & \up{+6.2}  & \up{+6.8} \\
 
 \medskip
 \begin{itemize}\small
-  \item The memory gives most of the gain; the score adds about 5 points;
+  \item The memory gives most of the gain; the score head adds about 4
+        points on top of it (+15 $\rightarrow$ +20\%);
         consistency adds nothing measurable (within seed noise).
   \item The score alone is a weak reranker (+8\%, one cell below TIGER).
   \item The gains survive both unlearning methods almost unchanged.
@@ -286,7 +289,7 @@ score only (score off)   & .0337 & .0328 & .0339 & .0331 \\
 \medskip
 \begin{itemize}\footnotesize
   \item Memory contribution: 26 to 32\% of N@10, unchanged by unlearning.
-        The score adds only about 3\% and never changes SH.
+        Switching the score head off costs about 3\% and never changes SH.
   \item \textbf{Consistency keeps 5 to 6\% more N@10 with memory off}
         (higher in 10/15 cells without score, 13/15 with score), although
         it does not change accuracy with memory on.
@@ -414,17 +417,42 @@ Sports & TIGER $\rightarrow$ imc & .0018 $\rightarrow$ .0034 & .0053 $\rightarro
 \end{frame}
 
 % ---------------------------------------------------------------------------
+\begin{frame}{Rare target or rare history?}
+\centering
+\small
+\begin{tabular}{llcc}
+\toprule
+\multicolumn{2}{l}{N@10 gain, imc vs.\ TIGER} & rare target & popular target \\
+\midrule
+Beauty & rare history    & \up{+85\%} & +3\% \\
+       & popular history & \up{+75\%} & +5\% \\
+Toys   & rare history    & \up{+58\%} & \up{+19\%} \\
+       & popular history & \up{+61\%} & \up{+13\%} \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item Test users split at the median of the target's training count and
+        of the mean training count of the history items; 5 seeds.
+  \item \textbf{The gain depends on the target's rarity, not the
+        history's}: the memory rows of history items help the model
+        \emph{generate} rare items, even for users with popular histories.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
 \begin{frame}{Capacity and memory size}
 \centering
 \footnotesize
 \begin{tabular}{lccc}
 \toprule
-N@10, clean, \_es, 5 seeds & Beauty & Toys & Sports \\
+N@10, clean, \_es, 5 seeds & Beauty & Sports & Toys \\
 \midrule
-TIGER                          & .0328 & .0302 & .0168 \\
-wider FFN (+1.57M)             & .0318 \dn{$-3$\%} & .0291 \dn{$-4$\%} & .0166 $-1$\% \\
-+ imc memory (+1.57M)          & .0377 \up{+15\%} & .0381 \up{+26\%} & .0175 +5\% \\
-imc, int8 rows (eval only)     & $\pm$0.1\% & $\pm$0.2\% & $\pm$0.4\% \\
+TIGER                          & .0328 & .0168 & .0302 \\
+wider FFN (+1.57M)             & .0318 \dn{$-3$\%} & .0166 $-1$\% & .0291 \dn{$-4$\%} \\
++ imc memory (+1.57M)          & .0377 \up{+15\%} & .0175 +5\% & .0381 \up{+26\%} \\
+imc, int8 rows (eval only)     & $\pm$0.1\% & $\pm$0.4\% & $\pm$0.2\% \\
 \bottomrule
 \end{tabular}
 
@@ -434,6 +462,64 @@ imc, int8 rows (eval only)     & $\pm$0.1\% & $\pm$0.2\% & $\pm$0.4\% \\
         makes TIGER slightly worse (better on only 2, 1, 2 of 5 seeds).
   \item \textbf{int8 rows are free} (worst model $-0.4\%$): the table
         shrinks 4$\times$, to about 1.5 MB on Beauty. fp16 is identical.
+  \item Sports has more items (memory 2.37M): a matched wider FFN is
+        running. Inference time is unchanged (Beauty test: 262 to 274\,s
+        for TIGER, imc and int8 imc on the same GPU).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Which part of the memory matters? Controls}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+N@10 gain vs.\ TIGER, \_es, 5 seeds & Beauty & Sports & Toys \\
+\midrule
+ID table, no regularizers (imfree)  & $-1$\% & \dn{$-22$\%} & +6\% \\
+ID table + row dropout 0.3          & +7\% & \dn{$-19$\%} & +13\% \\
+im, null-token dropout only         & +1\% & \dn{$-19$\%} & +14\% \\
+im, row mixing only                 & +13\% & +3\% & +24\% \\
+im (both)                           & \up{+15\%} & +6\% & \up{+25\%} \\
+im, mixing with \textbf{random} items & \up{+15\%} & +2\% & \up{+25\%} \\
+frozen content rows (adapter only)  & +5\% & \up{\textbf{+15\%}} & +6\% \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item \textbf{Row mixing carries the gain}; null-token dropout alone
+        does little. Random items (uniform over the catalogue) work as
+        well as content neighbors: mixing is a \emph{regularizer}, not
+        content sharing.
+  \item Frozen content rows: small gain on Beauty / Toys, but the best
+        variant on Sports, where learned rows help least (popular items
+        dominate a learned table there).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Why do random items work as well as neighbors?}
+\footnotesize
+\begin{itemize}
+  \item \textbf{Mixing is corruption, not information transfer.} The other
+        rows are detached: in a mixing step no row is updated; only the
+        backbone learns to cope with a partly wrong memory vector.
+  \item \textbf{Why better than the null token:} the null token is one
+        fixed vector the model can recognize and ignore, so it still
+        trusts real rows fully (and overfits rare rows). A mixed vector
+        looks like a real row, so the model must treat every row as a hint
+        on top of the SID tokens.
+  \item Consistent with the data: mixing only $\approx$ full im; null only
+        small; the random-mixing model relies on the memory least (Beauty
+        memory off .0284 vs.\ .0268 for im).
+  \item \textbf{Content is already in the SIDs} (quantized from the same
+        embedding), so a neighbor's row adds little; frozen content rows
+        give only +5 to 6\% on Beauty / Toys.
+  \item \textbf{Possible tests:} Gaussian noise instead of mixing; the mean
+        row instead of the null token; mixing probability 0.1 / 0.2 / 0.4;
+        one random item vs.\ an average of 1 to 4.
 \end{itemize}
 \end{frame}
 
@@ -462,9 +548,9 @@ rows for top 10\% of items  & 0.17M & .0350 & 40\%  & .0333 & 39\% \\
   \item Gain kept = (variant $-$ TIGER) / (full imc $-$ TIGER), mean of
         seeds 2, 3, 5. Items without a row use the mix of their nearest
         rows (content similarity).
-  \item \textbf{Half the memory keeps the whole gain} (64-d rows, or rows
-        for the top 50\%); with int8 storage that is 8$\times$ smaller at no
-        cost. Below a quarter of the rows the gain drops.
+  \item \textbf{Half the memory keeps 90 to 116\% of the gain} (64-d rows,
+        or rows for the top 50\%; 3 seeds); with int8 storage that is
+        8$\times$ smaller. Below a quarter of the rows the gain drops.
 \end{itemize}
 \end{frame}
 
@@ -488,7 +574,7 @@ TIGER                          & .0294            & .0296            & .0295 \\
 \medskip
 \begin{itemize}\footnotesize
   \item Better than TIGER in 15/15 cells for every variant ($p \le
-        10^{-4}$); about twice the Beauty gain. The score adds 3\%.
+        10^{-4}$); 1.5 to 1.8$\times$ the Beauty gain. The score head adds 3\%.
   \item Memory off: N@10 drops 37 to 41\%; SH rises 3 to 4$\times$ before
         unlearning and is $\le$ .0001 after. Consistency keeps 6\% more
         N@10 with the memory off ($p \le 0.006$), as on Beauty.
@@ -539,8 +625,11 @@ retrained TIGER / item memory  & .0305 / .0368 & .0011 / .0012 \\
 clean, 5 seeds & TIGER & TIGER + imc & LETTER & LETTER + imc \\
 \midrule
 Beauty & .0328 & .0377 \up{+15\%} & .0383 & .0398 \up{+3.9\%} (5/5) \\
-Toys   & .0302 & .0381 \up{+26\%} & .0358 & .0387 \up{+8.3\%} (5/5) \\
 Sports & .0168 & .0175 +5\%        & .0188 & .0177 \dn{$-5.4$\%} (0/5) \\
+Toys   & .0302 & .0381 \up{+26\%} & .0358 & .0387 \up{+8.3\%} (5/5) \\
+\midrule
+       & & & RPG & RPG + imc \\
+Beauty & & & .0401 & .0402 +0.3\% (2/5) \\
 \bottomrule
 \end{tabular}
 
@@ -551,8 +640,65 @@ Sports & .0168 & .0175 +5\%        & .0188 & .0177 \dn{$-5.4$\%} (0/5) \\
         already carry part of the item information. On Sports it hurts.
   \item \textbf{RPG} (KDD'25): a 2-layer decoder over 32 unordered OPQ
         codes per item, all codes predicted in parallel, no beam search.
-        Beauty seed 2: official code .0407, our port .0399 (TIGER .0322).
-        RPG vs.\ RPG + imc, 5 seeds: running.
+        Official code .0407, our port .0399 (seed 2). \textbf{The memory
+        adds nothing} (+0.3\%): 32-code IDs already nearly identify each
+        item. The richer the IDs, the smaller the gain.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Cold start: Amazon Reviews 2023 Video Games}
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+N@10, 5 seeds & all & seen target & unseen target \\
+\midrule
+TIGER                 & .0054 & .0136 & .0000 \\
+im                    & .0060 & .0150 & .0000 \\
+imc                   & .0064 & .0160 & .0000 \\
+imc, memory off       & .0051 & .0129 & .0000 \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item Official time split: 60\% of test targets never occur in training.
+  \item Seen targets: +10\% (im), +18\% (imc, degrades least without memory).
+  \item \textbf{Unseen targets: 0 for every model}, a property of SID
+        decoding: 97\% of the new items have a code prefix that no
+        training item has, and TIGER only generates trained prefixes
+        (SpecGR reports the same). Giving new history items their nearest
+        seen items' rows changes nothing. New items need an output-side
+        mechanism (LIGER, running).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Baselines: ID-based SASRec and BERT4Rec}
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+test N@10, 5 seeds & Beauty & Sports & Toys \\
+\midrule
+TIGER (\_gp40rk)          & .0337 & .0188 & .0304 \\
+TIGER + im (\_gp40rk)     & .0404 & .0208 & .0381 \\
+\midrule
+SASRec (full-softmax CE)  & \textbf{.0435} & \textbf{.0227} & \textbf{.0473} \\
+BERT4Rec (full-softmax CE)& .0320 & .0199 & .0281 \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item Same splits; tuned on Beauty validation (SASRec hidden 256, dropout
+        0.2; BERT4Rec hidden 64, dropout 0.2).
+  \item \textbf{Tuned SASRec beats every generative model here.} The memory
+        narrows the gap: 23 $\rightarrow$ 7\% on Beauty, 36 $\rightarrow$
+        19\% on Toys. Our claim: it improves \emph{generative}
+        recommenders.
+  \item Running: ComeIR (reimplemented on TIGER) and LIGER.
 \end{itemize}
 \end{frame}
 
@@ -561,69 +707,66 @@ Sports & .0168 & .0175 +5\%        & .0188 & .0177 \dn{$-5.4$\%} (0/5) \\
 \footnotesize
 \begin{enumerate}
   \item \textbf{Done:} Toys grid, MUNKEY grid, retrained references,
-        LETTER, capacity control, memory size, rare-item buckets.
-  \item \textbf{Running:} RPG vs.\ RPG + imc on Beauty (5 seeds); then RPG
-        on Toys / Sports and RPG unlearning support.
-  \item \textbf{Running, cold start:} Amazon Reviews 2023 Video Games,
-        official time split (60\% of test targets unseen in training,
-        19\% of test users without history): TIGER, im, imc, 5 seeds.
-  \item \textbf{Next basket:} Instacart (needs a manual Kaggle download).
-  \item \textbf{Privacy (meeting 31.07):} forget-only F+R.
-        \textbf{Second attack:} clone-append, deferred.
+        LETTER, RPG, capacity and regularizer controls, memory size, rare
+        item buckets, history vs.\ target split, Video Games cold start,
+        SASRec / BERT4Rec, inference cost.
+  \item \textbf{Running:} ComeIR (2 sizes, 3 datasets, 5 seeds), LIGER
+        (3 datasets, 5 seeds), per-level injection (one adapter per SID
+        level, or one row chunk per level; Beauty, Toys), matched Sports
+        capacity control.
+  \item \textbf{To decide:} mechanism tests for row mixing (noise, mean
+        row, mixing probability).
+  \item \textbf{Later:} next basket (Instacart, needs a manual download);
+        forget-only F+R; clone-append attack.
 \end{enumerate}
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Plan: positioning and writing}
+\begin{frame}{Plan: paper (ICML 2027)}
 \footnotesize
 \begin{itemize}
-  \item \textbf{Story:} the architecture gives +15 to 21\% (Beauty) and
-        +27 to 32\% (Toys) N@10 that survives unlearning; the spam lives in the backbone and unlearning
-        removes it there (memory-off check); consistency = robustness.
-        Do not overclaim the memory as the place where forgetting happens.
-  \item \textbf{ComeIR (arXiv 2605.11447):} related work. Its memory is
-        hashed and shared across items, so deletion cannot be localized;
-        ours has one row per item. A ComeIR-style row is optional.
-  \item \textbf{Main tables:} the architecture ablation (Beauty, Toys) with
-        CIs and $p$-values; clean results on 3 datasets and 2 recipes;
-        memory-off before / after unlearning.
-  \item \textbf{Cold-start angle:} the gain is concentrated on rare items,
-        so the memory is also a cold-start mechanism (content-neighbor
-        fallback); the Video Games 2023 split tests this directly.
-  \item \textbf{Order:} Toys $\rightarrow$ MUNKEY $\rightarrow$ LETTER /
-        RPG $\rightarrow$ cold start $\rightarrow$ forget-only $\rightarrow$
-        write; ComeIR row only if time allows.
+  \item \textbf{Framing A:} an accuracy paper for generative
+        recommendation; unlearning compatibility is one section.
+  \item \textbf{Title:} Beyond Semantic IDs: Regularized Explicit Item
+        Memory for Generative Recommendation.
+  \item \textbf{Story:} a regularized per-item memory fixes TIGER's weakness
+        on rare items; row mixing is the key regularizer; not capacity;
+        cheap (half size, int8, no inference cost); helps less as IDs get
+        richer (LETTER, RPG); compatible with unlearning.
+  \item \textbf{Honest limits:} tuned SASRec is stronger; no help for
+        unseen items; small on Sports.
+  \item \textbf{Deadlines:} co-author OpenReview profiles by Dec 31;
+        abstract Jan 14, 2027. Draft in \texttt{paper\_itemmem/overleaf/}.
 \end{itemize}
 \end{frame}
 
 % ---------------------------------------------------------------------------
 \begin{frame}{Takeaways (1/2)}
-\begin{itemize}
-  \item Clean data: im and imc beat plain on all 3 datasets under both
-        recipes. Strong on Beauty (+15 to 20\%) and Toys (+25\%), weak on
-        Sports (+5 to 11\%, some seeds below plain).
-  \item The gain is \textbf{not} extra capacity: imfree and a TIGER with
-        +1.57M FFN parameters are at or below plain.
-  \item The gain comes from \textbf{rare items} (+77 to 110\% on the
-        rarest third), barely from popular ones.
-  \item Half the memory keeps the gain; int8 rows lose nothing.
-  \item On LETTER the memory still helps (+4\% Beauty, +8\% Toys), but
-        not on Sports.
+\begin{itemize}\small
+  \item Clean data: the memory beats TIGER on all 3 datasets under both
+        recipes: Beauty +15 to 20\%, Toys +25\%, Sports +5 to 11\%.
+  \item \textbf{Not capacity:} an unregularized table and a TIGER with
+        +1.57M FFN parameters are at or below TIGER.
+  \item \textbf{Row mixing is the key regularizer}; random items work as
+        well as content neighbors.
+  \item The gain comes from \textbf{rare target items} (+77 to 110\% on the
+        rarest third), whatever the history.
+  \item Half the memory keeps the gain; int8 rows lose nothing; no
+        inference cost.
 \end{itemize}
 \end{frame}
 
 % ---------------------------------------------------------------------------
 \begin{frame}{Takeaways (2/2)}
-\begin{itemize}
-  \item Poisoned data: +15 to 21\% on Beauty, +27 to 32\% on Toys, in
-        every cell; the gains survive F+R and NAU, and every architecture
-        forgets the spam.
-  \item The spam lives in the backbone, not in the memory rows: memory
-        off triples SH before unlearning and leaves it at zero after.
-  \item Consistency adds no accuracy, but makes the model degrade more
-        gracefully when the memory is missing.
-  \item MUNKEY's zero-shot key deletion removes only 16\% of the spam, at
-        a 20\% utility cost.
+\begin{itemize}\small
+  \item The gain shrinks as IDs get richer: LETTER +4 to 8\%, RPG 0\%.
+  \item Tuned SASRec is stronger; the memory narrows the gap for
+        generative models.
+  \item New (unseen) items: 0 for every SID model; the memory helps
+        seen items only.
+  \item Poisoned data: gains survive F+R and NAU; the spam lives in the
+        backbone; every architecture forgets it; MUNKEY's key deletion
+        removes only 16\%.
 \end{itemize}
 \end{frame}
 
