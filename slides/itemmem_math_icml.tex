@@ -1,0 +1,460 @@
+\documentclass{beamer}
+
+\usetheme{metropolis}
+
+% Alternative deck for the supervisors: the project with its mathematical structure, and the case
+% for an ICML 2027 submission (vs. SIGIR). Numbers: same sources as itemmem_clean_results.tex.
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+
+\hypersetup{colorlinks=true, urlcolor=blue}
+
+\newcommand{\up}[1]{\textcolor{green!45!black}{#1}}
+\newcommand{\dn}[1]{\textcolor{red!70!black}{#1}}
+\newcommand{\sg}{\operatorname{sg}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+
+\title{Beyond Semantic IDs}
+\subtitle{Regularized explicit item memory: the method, why it works, and the case for ICML 2027}
+\date{December 8, 2026}
+
+\begin{document}
+
+\maketitle
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The claim in one slide}
+\begin{itemize}
+  \item Generative recommenders describe items by \textbf{quantized} codes;
+        rare items are poorly represented because their codes are
+        dominated by popular items.
+  \item We add one \textbf{explicit} vector per item. Unregularized, it
+        overfits; with a \textbf{stochastic replacement} regularizer it
+        improves TIGER by 15 to 26\% (Beauty, Toys), mostly on rare items.
+  \item The regularizer has a simple second-order interpretation: a
+        \textbf{curvature penalty along the spread of the memory rows}.
+        This predicts our ablations, including the surprising one: random
+        items work as well as content neighbors.
+  \item The question is general (explicit memory for quantized
+        representations), which is why we argue for \textbf{ICML}.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Setup: semantic IDs and generative retrieval}
+\small
+\textbf{Tokenizer.} Each item $i$ has a content embedding $z_i\in\R^{D}$.
+Residual quantization with codebooks $C_1,\dots,C_{L-1}\in\R^{K\times D}$:
+\[
+r_{i,0}=z_i,\qquad c_{i,l}=\arg\min_k \lVert r_{i,l-1}-C_l[k]\rVert,\qquad
+r_{i,l}=r_{i,l-1}-C_l[c_{i,l}],
+\]
+plus a de-duplication digit: $\phi(i)=(c_{i,1},\dots,c_{i,L})\in[K]^L$.
+
+\medskip
+\textbf{Recommender.} A history $i_1,\dots,i_n$ becomes $nL$ tokens with
+input embeddings $x_{t,l}=E[c_{i_t,l}]$. A T5 encoder-decoder is trained with
+\[
+\mathcal{L}(\theta)=-\sum_{(h,i)}\sum_{l=1}^{L}\log p_\theta\big(c_{i,l}\mid c_{i,<l},\,h\big),
+\]
+and generates the next item's code tuple by beam search over valid tuples.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The bottleneck: shared codes, unequal frequencies}
+\small
+\begin{itemize}
+  \item The only item-specific input is the code tuple; each code embedding
+        $E[c]$ is shared by $S_c=\{i: c_{i,l}=c\}$ (about 47 items per
+        first-level code on Beauty).
+  \item Its gradient is a frequency-weighted sum over those items:
+        \[
+        \nabla_{E[c]}\mathcal{L}=\sum_{i\in S_c} n_i\, \bar g_i ,
+        \]
+        with $n_i$ the item's training count and $\bar g_i$ its mean
+        gradient per occurrence. Popular items dominate the
+        shared code; a rare item is represented by codes tuned for others.
+  \item \textbf{Prediction:} the weakness is on rare targets, and anything
+        that gives each item its own degree of freedom should help there.
+        (Confirmed: +77 to 110\% on the rarest third, below.)
+  \item The classical fix, an item-ID embedding, overfits rare items (few
+        updates, many parameters). The question is how to regularize it.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Method: explicit item memory}
+\small
+A table $V\in\R^{N\times r}$ (row $v_i$ per item) and an adapter
+$A\in\R^{d\times r}$; every input token of history item $i$ becomes
+\[
+x_{t,l}=E[c_{i_t,l}]+A\,\tilde v_{i_t},
+\]
+where $\tilde v_i$ is the row after the \textbf{stochastic replacement operator}
+\[
+\tilde v_i=\begin{cases}
+v_i & \text{w.p. } 1-p_\varnothing-p_m,\\
+v_\varnothing & \text{w.p. } p_\varnothing \quad\text{(learned null vector)},\\
+m_i=\sum_{j\in N_i} w_{ij}\,\sg(v_j) & \text{w.p. } p_m \quad\text{(row mixing)},
+\end{cases}
+\]
+$N_i$: $k\sim U\{1..4\}$ other items, $w_{ij}=\mathrm{softmax}(s_{ij}/\tau)$.
+Optional consistency: $\lambda\,\mathrm{KL}\big(\sg(p_{\text{own}})\,\|\,p_{\text{mix}}\big)$.
+
+\medskip
+Cost: $Nr+rd$ parameters (1.57M on Beauty, +7.6\%); no inference cost.
+At inference $\tilde v_i=v_i$.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{What does row mixing optimize? A second-order view}
+\small
+Write the loss as a function of one history item's memory input,
+$\ell(u)$ with $u=\tilde v_i$, and expand around $v_i$ ($g=\nabla\ell$,
+$H=\nabla^2\ell$ at $v_i$, $\delta=m_i-v_i$):
+\[
+\E\,\ell(\tilde v_i)\approx \ell(v_i)
++ p_m\Big(g^\top\E\delta+\tfrac12\operatorname{tr}\big(H\,\E[\delta\delta^\top]\big)\Big)
++ p_\varnothing\big(\ell(v_\varnothing)-\ell(v_i)\big).
+\]
+\begin{itemize}
+  \item For an average of $k$ (near) random rows, $\E\delta\approx\bar v-v_i$
+        and $\E[\delta\delta^\top]\approx \tfrac1k\Sigma_V+(\bar v-v_i)(\bar v-v_i)^\top$,
+        $\Sigma_V$ = covariance of the rows.
+  \item So mixing adds $\tfrac{p_m}{2k}\operatorname{tr}(H\Sigma_V)$: a
+        \textbf{curvature penalty along the directions in which rows
+        differ}. The backbone must be insensitive to which row it reads,
+        so it treats the row as a hint on top of the codes.
+  \item Training with input noise $\approx$ Tikhonov regularization
+        (Bishop, 1995); here the noise distribution is the empirical
+        distribution of the rows themselves.
+\end{itemize}
+{\footnotesize A heuristic expansion (small $\delta$ relative to the curvature
+scale), used to make predictions, not a theorem.}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Why the null vector alone is not enough}
+\small
+\begin{itemize}
+  \item With $\tilde v_i\in\{v_i, v_\varnothing\}$ only, the null vector is a
+        single, \textbf{identifiable} point. The network can learn
+        $f(x)=f_1(x)\,\mathbb 1[\tilde v= v_\varnothing]+f_2(x)\,\mathbb 1[\tilde v\neq v_\varnothing]$:
+        it can switch the memory off when it sees $v_\varnothing$ and
+        trust it fully otherwise.
+  \item The $p_\varnothing$ term then constrains only the null branch; it
+        does not penalize reliance on \emph{wrong} rows, so rare rows still
+        overfit.
+  \item A mixed row $m_i$ lies in the support of real rows: the network
+        cannot detect the corruption and must be robust to it everywhere.
+\end{itemize}
+\medskip
+\centering
+\footnotesize
+\begin{tabular}{lccc}
+\toprule
+N@10 gain vs.\ TIGER, 5 seeds & Beauty & Sports & Toys \\
+\midrule
+no regularizer         & $-1$\% & \dn{$-22$\%} & +6\% \\
+null vector only       & +1\%  & \dn{$-19$\%} & +14\% \\
+row mixing only        & +13\% & +3\%  & +24\% \\
+both                   & \up{+15\%} & +6\% & \up{+25\%} \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Prediction 1: content neighbors are not special}
+\small
+The penalty depends on the \textbf{distribution of the mixed rows}, not on
+content. If learned rows are not organized by content, mixing with content
+neighbors and with random items give the same $\E[\delta\delta^\top]$.
+
+\medskip
+\centering
+\footnotesize
+\begin{tabular}{lcccc}
+\toprule
+trained im, Beauty / Toys & \multicolumn{2}{c}{cosine of rows} & corr(row sim, & \\
+                          & kNN pairs & random pairs & content sim) & \\
+\midrule
+Beauty & .18 & .11 & +0.01 & \\
+Toys   & .15 & .06 & +0.00 & \\
+\bottomrule
+\end{tabular}
+\quad
+\begin{tabular}{lcc}
+\toprule
+N@10 gain & Beauty & Toys \\
+\midrule
+kNN mixing    & +14.7\% & +24.9\% \\
+random mixing & +14.6\% & +25.0\% \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\raggedright
+\begin{itemize}\footnotesize
+  \item Content neighbors have near-identical content (cosine .97 vs.\ .85
+        for random pairs), but their \emph{learned rows} are almost as
+        unrelated as random rows: content is already in the codes, the
+        rows store what the codes do not.
+  \item Hence kNN mixing $\approx$ random mixing, as observed.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Predictions 2 to 4: tests running now}
+\small
+The expansion makes falsifiable predictions for the mechanism tests now
+running (Beauty, Toys, 5 seeds each); we state them before the results:
+\medskip
+
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{0.27\linewidth}p{0.36\linewidth}p{0.29\linewidth}@{}}
+\toprule
+test & $\E[\delta\delta^\top]$ & prediction \\
+\midrule
+Gaussian noise, row's norm & $\sigma^2 I$ (isotropic) & works if curvature is
+  isotropic; else weaker than mixing \\
+mean row $\bar v$ & $(\bar v-v_i)(\bar v-v_i)^\top$, rank 1, deterministic &
+  identifiable like $v_\varnothing$: \textbf{weak} \\
+one random item ($k=1$) & $\Sigma_V+\dots$ (the default averages
+  $k\sim U\{1..4\}$ rows: $\Sigma_V/k$) & as good or \textbf{stronger} \\
+$p_m\in\{0.1,0.2,0.4,0.6\}$ & penalty $\propto p_m$ & inverted U:
+  too small overfits, too large ignores the memory \\
+\bottomrule
+\end{tabular}
+\medskip
+
+\small If these hold, the paper has a mechanism with evidence, not only an
+ablation table.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Where the gain lands: the target, not the input}
+\centering
+\small
+\begin{tabular}{llcc}
+\toprule
+\multicolumn{2}{l}{N@10 gain of the memory} & rare target & popular target \\
+\midrule
+Beauty & rare history    & \up{+85\%} & +3\% \\
+       & popular history & \up{+75\%} & +5\% \\
+Toys   & rare history    & \up{+58\%} & \up{+19\%} \\
+       & popular history & \up{+61\%} & \up{+13\%} \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\raggedright
+\begin{itemize}\footnotesize
+  \item The memory is \emph{input-side only}, yet the gain follows the
+        rarity of the \emph{target}, independent of the history.
+  \item Reading: item-specific inputs let the decoder learn transitions
+        between \emph{items} rather than between shared code prefixes; the
+        conditional $p(c_{i,\cdot}\mid h)$ for rare $i$ is no longer
+        averaged with the popular items sharing its context codes.
+  \item Consistent with the frequency argument on the bottleneck slide.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{When does an explicit memory help? Identifier richness}
+\small
+Let $I(\text{item};\text{row}\mid\text{codes})$ be what a row can add
+beyond the code tuple. It is large for short shared codes and vanishes when
+the codes already identify the item.
+\medskip
+
+\centering
+\footnotesize
+\begin{tabular}{lccc}
+\toprule
+backbone          & codes / item       & N@10, Beauty & gain \\
+\midrule
+TIGER (RQ-VAE)    & 4, shared          & .0328 $\rightarrow$ .0377 & \up{+15\%} \\
+LETTER (learned)  & 4                  & .0383 $\rightarrow$ .0398 & +4\% \\
+RPG (OPQ)         & 32, nearly unique  & .0401 $\rightarrow$ .0402 & +0\% \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\raggedright
+\begin{itemize}\footnotesize
+  \item A monotone, explainable boundary: the memory is a fix for
+        \emph{coarse} identifiers. Reviewers value knowing when a method
+        does not help.
+  \item Frozen content rows (only $A$ learned) recover +5 to 6\% on Beauty
+        / Toys: the rows mostly store what quantization does not.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Capacity, compression, cost}
+\small
+\begin{itemize}
+  \item \textbf{Not capacity:} the same $Nr+rd$ parameters as wider FFNs:
+        $-3$ / $-1$ / $-4$\% (Beauty / Sports / Toys); as an unregularized
+        table: $-1$ / $-22$ / +6\%.
+  \item \textbf{Low rank suffices:} $r=64$ keeps 90 to 116\% of the gain;
+        rows for the top 50\% of items only (others: mix of nearest rows)
+        likewise. With int8 rows ($\pm0.4\%$): about $8\times$ smaller.
+  \item \textbf{No inference cost:} one gather and one $r\times d$ product
+        per history item; Beauty test evaluation 262 to 274\,s for TIGER and
+        the memory alike.
+  \item \textbf{Training:} unchanged without consistency; +20 to 25\% with
+        it (second forward pass).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Main result and statistics}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+N@10 (GRID recipe, 5 seeds) & Beauty & Sports & Toys \\
+\midrule
+TIGER                       & .0337 & .0188 & .0304 \\
+TIGER + memory              & \textbf{.0404} & \textbf{.0208} & \textbf{.0381} \\
+gain (seeds)                & \up{+20\%} (5/5) & +11\% (4/5) & \up{+25\%} (5/5) \\
+\midrule
+SASRec (ID-based, CE)       & .0435 & .0227 & .0473 \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\raggedright
+\begin{itemize}\footnotesize
+  \item Pooled over 3 datasets $\times$ 5 seeds: +18.8\% [14.0, 23.2],
+        14/15, Wilcoxon $p=1.2\cdot10^{-4}$. Same on poisoned data (15 cells
+        each on Beauty and Toys, $p\le10^{-4}$).
+  \item Tuned SASRec stays ahead; the memory narrows the gap for generative
+        models (Beauty 23 $\rightarrow$ 7\%, Toys 36 $\rightarrow$ 19\%).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Compatibility with unlearning (one section of the paper)}
+\small
+Poisoned data (1\% fake users, 15 cells per dataset); forget with F+R or NAU.
+\begin{itemize}
+  \item The gain survives: Beauty +15 to 21\%, Toys +27 to 32\% after
+        unlearning; spam hit rate $\le$ .0002; utility matches retrained
+        models.
+  \item \textbf{Decomposition by the memory-off probe:} write the score as
+        $s(h)=s_{\text{backbone}}(h)+\Delta_V(h)$. Switching $V$ off
+        \emph{triples} the spam before unlearning and leaves it at zero
+        after: the injected behavior lives in the backbone, and unlearning
+        removes it there; the rows do not hide it.
+  \item Per-user exemplar memory (MUNKEY) with key deletion removes only 16\%
+        of the spam at $-20\%$ utility.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Honest limits}
+\small
+\begin{itemize}
+  \item Tuned SASRec is stronger on these datasets; our claim is about
+        \emph{generative} recommenders.
+  \item New items: no SID model recommends items absent from training
+        (97\% of new items have an unseen code prefix); an input-side memory
+        cannot change that. LIGER (output-side dense retrieval) is running.
+  \item Small on Sports; nil on RPG; consistency adds robustness, not
+        accuracy.
+  \item The second-order view is heuristic; the running tests decide
+        whether it holds.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{ICML or SIGIR?}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}p{0.22\linewidth}p{0.36\linewidth}p{0.36\linewidth}@{}}
+\toprule
+ & \textbf{ICML} & \textbf{SIGIR} \\
+\midrule
+reviewers reward & a general mechanism, analysis, controlled evidence
+                 & state of the art on standard benchmarks, many baselines \\
+our strengths    & regularizer with a second-order account and falsifiable
+                   predictions; capacity / content / mechanism controls; 5
+                   seeds, paired statistics
+                 & clear gains for generative recommenders; rare-item and
+                   cold-start analysis \\
+our weak spots   & recsys-only evaluation (``application paper'')
+                 & tuned SASRec is stronger; our TIGER is below the published
+                   one on Sports / Toys; new items unsolved \\
+fit of the story & ``explicit memory for quantized representations'' is a
+                   general ML question
+                 & ``a module for TIGER'' competes with full-system papers \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\small
+The SIGIR weak spots are exactly what SIGIR reviewers check first; the ICML
+weak spot can be addressed with the mechanism results and, ideally, one
+non-recommendation experiment.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The case for ICML}
+\small
+\begin{enumerate}
+  \item \textbf{The contribution is a learning principle, not a system:}
+        how to add per-entity parameters to a model that reads quantized
+        tokens without overfitting rare entities. Row mixing is an
+        input-noise regularizer whose noise is the empirical row
+        distribution.
+  \item \textbf{The evidence is ML-style:} controls that isolate capacity,
+        content and each regularizer; a mechanism with predictions stated
+        before the tests; a principled boundary (identifier richness).
+  \item \textbf{It transfers:} the same bottleneck exists wherever entities
+        are quantized into shared codes: generative document retrieval with
+        semantic doc-IDs (DSI-style), entity tokens, product search.
+  \item \textbf{The weak spots matter less there:} a stronger ID-based
+        recommender is a limitation, not a rejection reason, if the claim is
+        about quantized-token models.
+\end{enumerate}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{What an ICML submission still needs (abstract Jan 14)}
+\small
+\begin{enumerate}
+  \item \textbf{Mechanism results} (running, about 4 days): noise, mean row,
+        $p_m$ sweep, single item; check the predictions.
+  \item \textbf{Baselines} (running): ComeIR and LIGER on TIGER.
+  \item \textbf{Strongly recommended:} one experiment outside
+        recommendation, e.g.\ generative document retrieval with semantic
+        doc-IDs (NQ320k), to show the principle transfers.
+  \item \textbf{Writing:} turn the second-order view into a clearly stated
+        proposition with its assumptions; move recsys details to the
+        appendix.
+\end{enumerate}
+\medskip
+\textbf{Fallback:} if the mechanism predictions fail, the paper is an
+empirical recsys paper, and SIGIR (or RecSys) is the better venue.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Decision for today}
+\begin{itemize}
+  \item Submit to \textbf{ICML 2027} with the framing ``regularized explicit
+        memory for quantized representations'', recommendation as the main
+        testbed?
+  \item Invest about one week in a non-recommendation experiment
+        (generative document retrieval)?
+  \item Fallback date: decide after the mechanism results (about 4 days).
+\end{itemize}
+\end{frame}
+
+\end{document}
