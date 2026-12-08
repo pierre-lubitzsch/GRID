@@ -79,6 +79,8 @@ class ItemExemplarMemory(nn.Module):
         tail_nbr_sim: torch.Tensor | None = None,
         eval_quant: str = "none",
         row_dropout: float = 0.0,
+        level_mode: str = "none",
+        num_levels: int = 4,
     ) -> None:
         """Memory-size options (2026-11-25, the memory-reduction study; all default off):
 
@@ -127,7 +129,22 @@ class ItemExemplarMemory(nn.Module):
         self.values = nn.Embedding(num_rows, r)
         nn.init.normal_(self.values.weight, std=float(init_scale))
         self.null_value = nn.Parameter(torch.zeros(r))
-        self.adapter = nn.Linear(r, dim)  # h_psi in MUNKEY
+        # level_mode (2026-12-04 variant): how the entry reaches the item's L SID tokens.
+        #   none     one adapter, the same vector added to every SID token (default)
+        #   adapter  one adapter per level: token l gets A_l(v)            (+(L-1)(r*dim+dim) params)
+        #   split    the row is cut into L chunks, chunk l -> its own adapter -> token l (r % L == 0)
+        self.level_mode = str(level_mode).lower()
+        self.num_levels = int(num_levels)
+        if self.level_mode == "none":
+            self.adapter = nn.Linear(r, dim)  # h_psi in MUNKEY
+        elif self.level_mode == "adapter":
+            self.adapter = nn.Linear(r, self.num_levels * dim)
+        elif self.level_mode == "split":
+            if r % self.num_levels:
+                raise ValueError(f"level_mode=split needs row_dim ({r}) divisible by num_levels ({self.num_levels})")
+            self.adapter = _LevelSplitAdapter(self.num_levels, r // self.num_levels, dim)
+        else:
+            raise ValueError(f"level_mode must be none|adapter|split, got {level_mode!r}")
         # row_dropout (2026-12-04 control): standard dropout on the entry before the adapter,
         # the conventional regularizer for a plain ID-embedding table (imfree_do)
         self.row_dropout = nn.Dropout(float(row_dropout)) if row_dropout else nn.Identity()
@@ -147,6 +164,14 @@ class ItemExemplarMemory(nn.Module):
         # under recipe=munkey deleted keys are simply never retrieved. State, so it
         # travels with an unlearned checkpoint; older checkpoints load with none.
         self.register_buffer("deleted", torch.zeros(num_items, dtype=torch.bool))
+
+    def _out(self, v: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
+        """Entry v (..., r) -> additive term (..., dim), or (..., L, dim) for per-level modes."""
+        y = self.adapter(v)
+        if self.level_mode == "adapter":
+            y = y.view(*v.shape[:-1], self.num_levels, self.dim)
+        m = valid.to(y.dtype).unsqueeze(-1)
+        return y * (m.unsqueeze(-1) if y.dim() == v.dim() + 1 else m)
 
     def _table(self) -> torch.Tensor:
         w = self.values.weight
@@ -277,13 +302,13 @@ class ItemExemplarMemory(nn.Module):
                     0, ids[valid], torch.ones_like(ids[valid], dtype=self._access_count.dtype)
                 )
         if self.recipe == "munkey" and drop_mask is None and self.force_mode is None:
-            return self.adapter(self._munkey_values(ids)) * valid.unsqueeze(-1).to(self.values.weight.dtype)
+            return self._out(self._munkey_values(ids), valid)
         if self.force_mode == "neighbor":
             logits = (self.neighbor_sim[ids] / self.tau).masked_fill(
                 self.deleted[self.neighbor_idx[ids]], -float("inf"))
             w = torch.nan_to_num(torch.softmax(logits, dim=-1), nan=0.0)
             v = (self._rows(self.neighbor_idx[ids]).detach() * w.unsqueeze(-1)).sum(-2)
-            return self.adapter(v) * valid.unsqueeze(-1).to(v.dtype)
+            return self._out(v, valid)
         v = self._substitute_deleted(ids, self._rows(ids))
         if drop_mask is not None:
             # explicit mask: applied in eval too (pathway-sensitivity evaluation);
@@ -298,7 +323,22 @@ class ItemExemplarMemory(nn.Module):
                 v = torch.where(u < self.p_drop + self.p_nbr, self._neighbor_average(ids), v)
             if self.p_drop > 0:
                 v = torch.where(u < self.p_drop, self.null_value.to(v.dtype).expand_as(v), v)
-        return self.adapter(self.row_dropout(v)) * valid.unsqueeze(-1).to(v.dtype)
+        return self._out(self.row_dropout(v), valid)
+
+
+class _LevelSplitAdapter(nn.Module):
+    """level_mode=split: chunk l of the row (r / L dims) -> its own linear map -> SID token l."""
+
+    def __init__(self, num_levels: int, chunk: int, dim: int) -> None:
+        super().__init__()
+        self.num_levels, self.chunk = int(num_levels), int(chunk)
+        lin = [nn.Linear(chunk, dim) for _ in range(num_levels)]
+        self.weight = nn.Parameter(torch.stack([l.weight.t() for l in lin]))  # (L, chunk, dim)
+        self.bias = nn.Parameter(torch.stack([l.bias for l in lin]))  # (L, dim)
+
+    def forward(self, v: torch.Tensor) -> torch.Tensor:
+        x = v.view(*v.shape[:-1], self.num_levels, self.chunk)
+        return torch.einsum("...lc,lcd->...ld", x, self.weight) + self.bias
 
 
 def build_item_memory(
@@ -319,6 +359,8 @@ def build_item_memory(
     random_neighbors: bool = False,
     row_dropout: float = 0.0,
     seed: int = 0,
+    level_mode: str = "none",
+    num_levels: int = 4,
 ) -> ItemExemplarMemory:
     """Load the frozen item embeddings, find neighbours, build the memory.
 
@@ -362,7 +404,7 @@ def build_item_memory(
     mem = ItemExemplarMemory(
         num_items, dim, idx, sim, p_drop=p_drop, p_nbr=p_nbr, tau=tau, init_scale=init_scale,
         recipe=recipe, row_dim=row_dim, head_ids=head, tail_nbr_idx=tidx, tail_nbr_sim=tsim,
-        eval_quant=eval_quant, row_dropout=row_dropout,
+        eval_quant=eval_quant, row_dropout=row_dropout, level_mode=level_mode, num_levels=num_levels,
     )
     if frozen_content:
         with torch.no_grad():

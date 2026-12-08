@@ -573,6 +573,7 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
         user_memory: Optional[Dict[str, Any]] = None,
         munkey_memory: Optional[Dict[str, Any]] = None,
         group_memory: Optional[Dict[str, Any]] = None,
+        comeir_memory: Optional[Dict[str, Any]] = None,
         should_check_prefix: bool = False,
         should_add_sep_token: bool = True,
         item_token_aggregation: Optional[Union[str, Dict[str, Any]]] = None,
@@ -798,6 +799,22 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
                 key_dim=int(gm.get("key_dim", 64)),
                 p_drop=float(gm.get("p_drop", 0.0)),
             )
+        # ComeIR baseline (arXiv 2605.11447, comeir_memory.py; 2026-12-04): hashed SID n-gram
+        # conditional memory -> one representation per history item, ADDED to its SID token
+        # embeddings (representation side only). None => off, no behaviour change.
+        self.comeir_memory = None
+        if comeir_memory is not None:
+            from src.models.components.network_blocks.comeir_memory import build_comeir_memory
+            cm = dict(comeir_memory)
+            if getattr(self, "codebooks", None) is None:
+                raise ValueError("comeir_memory requires codebooks (item -> SID map)")
+            self._ensure_item_id_map()
+            self.comeir_memory = build_comeir_memory(
+                num_items=int(self.codebooks.size(0)), L=int(self.num_hierarchies),
+                C=int(self.num_embeddings_per_hierarchy), d=int(self.embedding_dim),
+                embedding_path=str(cm["embedding_path"]), rows=int(cm.get("rows", 192)),
+                seed=int(cm.get("seed", 0)),
+            )
         self.item_memory = None
         if item_memory is not None:
             im = dict(item_memory)
@@ -823,6 +840,9 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
                 frozen_content=bool(im.get("frozen_content", False)),
                 random_neighbors=bool(im.get("random_neighbors", False)),
                 row_dropout=float(im.get("row_dropout", 0.0)),
+                # per-level injection (2026-12-04): none | adapter | split
+                level_mode=str(im.get("level_mode", "none")),
+                num_levels=int(self.num_hierarchies),
             )
             # Cold-item fallback (eval option, 2026-12-04): items with zero training count
             # (cold_counts_path: scripts/item_train_counts.py) never trained their row; mark
@@ -893,6 +913,24 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
                 self.item_memory.null_value.requires_grad_(False)
             if self._item_score_weight > 0 or self._item_score_loss_weight > 0:
                 self.item_memory.enable_item_score()
+            # LIGER baseline (Yang et al. 2024, arXiv 2411.18814), default off. Needs the
+            # frozen_content memory (input: SID embedding + Linear(text embedding)); adds a dense
+            # head trained with a softmax over cosine(user state, projected text of every item),
+            # and at inference re-ranks the beam candidates plus the cold-start items (zero
+            # training count) by that cosine. Adaptation: the user state is the decoder state
+            # after BOS (as for the item score), not a pooled encoder output.
+            self._liger_weight = float(im.get("liger_weight", 0.0))
+            if self._liger_weight > 0:
+                if not im.get("frozen_content"):
+                    raise ValueError("liger_weight needs item_memory.frozen_content=true")
+                self._liger_tau = float(im.get("liger_tau", 0.07))
+                self._liger_out_k = int(im.get("liger_out_k", 10))
+                self.liger_head = torch.nn.Linear(int(self.embedding_dim), int(self.embedding_dim))
+                _cold = torch.zeros(0, dtype=torch.long)
+                if im.get("liger_cold_counts_path"):
+                    _cc = torch.load(str(im["liger_cold_counts_path"]), map_location="cpu", weights_only=False)
+                    _cold = (_cc[: self.item_memory.num_items] == 0).nonzero().flatten().long()
+                self.register_buffer("_liger_cold", _cold, persistent=False)
 
         if mlp_layers is not None:
             # bloating the mlp layers in both encoder and decoder
@@ -1576,6 +1614,24 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
             match, self._adaptive_sorted_item_ids[pos], torch.full_like(keys, -1)
         )
 
+    def _inject_comeir_memory(
+        self, embeds: torch.Tensor, raw_codes: torch.Tensor
+    ) -> torch.Tensor:
+        """Add each history item's ComeIR representation to all of its SID tokens. No-op unless
+        comeir_memory is on and the input is item-aligned (same guard as the item memory)."""
+        if getattr(self, "comeir_memory", None) is None:
+            return embeds
+        H = int(self.num_hierarchies)
+        if raw_codes.dim() != 2 or raw_codes.size(1) == 0 or raw_codes.size(1) % H != 0:
+            return embeds
+        B, T = raw_codes.shape
+        n = T // H
+        codes = raw_codes.view(B, n, H)
+        item_ids = self._codes_to_item_ids(codes)
+        tok = embeds.view(B, n, H, embeds.size(-1))
+        r = self.comeir_memory(codes, item_ids, tok)
+        return (tok + r.unsqueeze(2).to(embeds.dtype)).view(B, T, embeds.size(-1))
+
     def _inject_group_memory(
         self, embeds: torch.Tensor, raw_codes: torch.Tensor
     ) -> torch.Tensor:
@@ -1623,7 +1679,10 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
         else:
             mem = self.item_memory(item_ids)  # (batch, n_items, d)
         emb_items = embeds.view(batch, n_items, num_hierarchies, embeds.size(-1))
-        return (emb_items + mem.unsqueeze(2).to(embeds.dtype)).view(batch, seq_len, embeds.size(-1))
+        if mem.dim() == 3:  # one vector per item, added to all its SID tokens
+            mem = mem.unsqueeze(2)
+        # else (batch, n_items, L, d): per-level injection (level_mode adapter / split)
+        return (emb_items + mem.to(embeds.dtype)).view(batch, seq_len, embeds.size(-1))
 
     def _inject_adaptive_offsets(
         self, embeds: torch.Tensor, raw_codes: torch.Tensor
@@ -2411,6 +2470,9 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
         inputs_embeds_for_encoder = self._inject_group_memory(
             inputs_embeds_for_encoder, input_ids
         )
+        inputs_embeds_for_encoder = self._inject_comeir_memory(
+            inputs_embeds_for_encoder, input_ids
+        )
 
         if self.item_token_merger is not None:
             # Input-side aggregation: collapse each item's num_hierarchies token
@@ -2809,7 +2871,46 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
             generated_ids, marginal_log_prob = self._rerank_by_item_score(
                 h0, generated_ids, marginal_log_prob
             )
+        if getattr(self, "_liger_weight", 0.0) > 0:
+            generated_ids, marginal_log_prob = self._liger_rerank(h0, generated_ids)
         return generated_ids, marginal_log_prob
+
+    # ---- LIGER baseline (see __init__) -----------------------------------------------------
+    def _liger_item_text(self) -> torch.Tensor:
+        """L2-normalized projected text embedding of every item (N, d)."""
+        im = self.item_memory
+        return F.normalize(im.adapter(im.values.weight), dim=-1)
+
+    def _liger_loss(self, h0: torch.Tensor, fut_ids: torch.Tensor) -> torch.Tensor:
+        tgt = self._codes_to_item_ids(fut_ids[:, : int(self.num_hierarchies)].long())
+        ok = tgt >= 0
+        if not ok.any():
+            return torch.zeros((), device=h0.device)
+        q = F.normalize(self.liger_head(h0[ok]), dim=-1)
+        logits = (q @ self._liger_item_text().t()).float() / self._liger_tau
+        return F.cross_entropy(logits, tgt[ok])
+
+    def _liger_rerank(self, h0: torch.Tensor, generated_ids: torch.Tensor):
+        """Candidates = beam items (B, K) plus the cold-start items; ranked by cosine of the
+        dense head; returns the top liger_out_k as SID codes and softmax(cos / tau) scores."""
+        items = self._codes_to_item_ids(generated_ids.long())  # (B, K), -1 = invalid
+        B, K = items.shape
+        cold = self._liger_cold.to(items.device)
+        cand = items
+        valid = items >= 0
+        if cold.numel():
+            cand = torch.cat([items, cold.unsqueeze(0).expand(B, -1)], dim=1)
+            dup = (cold.view(1, -1, 1) == items.unsqueeze(1)).any(-1)  # cold item already a beam
+            valid = torch.cat([valid, ~dup], dim=1)
+        q = F.normalize(self.liger_head(h0), dim=-1)
+        text = self._liger_item_text()
+        s = (q.unsqueeze(1) * text[cand.clamp(min=0)]).sum(-1).masked_fill(~valid, -float("inf"))
+        k = min(self._liger_out_k, cand.size(1))
+        top = s.topk(k, dim=-1)
+        chosen = torch.gather(cand, 1, top.indices).clamp(min=0)
+        codes = self.codebooks.to(items.device)[chosen].to(generated_ids.dtype)
+        probs = torch.nan_to_num(torch.softmax(top.values / self._liger_tau, dim=-1), nan=0.0)
+        return codes, probs
 
     def _rerank_by_item_score(self, h0, generated_ids, marginal_prob):
         """Reorder the final beams by log p_beam + score_weight * s_i(h0).
@@ -2971,6 +3072,8 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
             loss = loss + self._item_score_loss_weight * self._item_score_loss(
                 model_output[:, 0], fut_ids
             )
+        if getattr(self, "_liger_weight", 0.0) > 0:
+            loss = loss + self._liger_weight * self._liger_loss(model_output[:, 0], fut_ids)
         return model_output, loss
 
     def _item_consistency_loss(self, model_input, fut_ids, own_output) -> torch.Tensor:

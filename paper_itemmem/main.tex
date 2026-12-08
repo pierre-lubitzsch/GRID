@@ -18,7 +18,7 @@
 \newcommand{\up}[1]{\textcolor{green!45!black}{#1}}
 \newcommand{\dn}[1]{\textcolor{red!70!black}{#1}}
 
-\title{Remembering Rare Items: A Regularized Per-Item Memory\\for Generative Recommendation with Semantic IDs}
+\title{Beyond Semantic IDs: Regularized Explicit Item Memory\\for Generative Recommendation}
 \author{Anonymous Authors}
 \date{}
 
@@ -29,7 +29,7 @@
 Generative recommenders such as TIGER represent each item by a short tuple of semantic-ID (SID)
 tokens obtained by quantizing a content embedding. The quantization is shared across items, so
 items with little interaction data are represented almost only by codes they share with popular
-items. We add a \emph{regularized per-item memory} (\method{}): one learned vector per item, added
+items. We add a \emph{regularized explicit item memory} (\method{}): one learned vector per item, added
 to the input embeddings of the item's SID tokens and trained with two regularizers, pathway
 dropout to a learned null token and substitution by the item's content neighbours, plus an
 optional consistency loss. On Amazon Beauty, Sports and Toys, \method{} improves TIGER's

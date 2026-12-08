@@ -109,6 +109,8 @@ SCORE="score_loss_weight:1.0,score_weight:1.0,score_negatives:255,score_tau:1.0"
 #   imc_h<P>    imc with rows only for the top P% items by training count (others: mix of
 #               their nearest head rows), e.g. imc_h25 (counts: scripts/item_train_counts.py)
 WIDE="model.huggingface_model.config.d_ff=1792"
+# plainwide2: Sports-matched control (Sports memory = 18357 x 128 + adapter = 2.37M -> d_ff 2179)
+WIDE2="model.huggingface_model.config.d_ff=2179"
 size_opts() {  # imc_r32 / imc_h25 -> extra item_memory keys
   case "$1" in imc_r*) echo ",row_dim:${1#imc_r}" ;;
     imc_h*) echo ",head_frac:0.${1#imc_h},counts_path:embeddings/item_counts/${DS}.pt" ;; esac; }
@@ -120,16 +122,32 @@ CTRL_im_drop="embedding_path:$EMB,p_drop:0.1,p_nbr:0.0,max_neighbors:4,tau:0.1"
 CTRL_im_nbr="embedding_path:$EMB,p_drop:0.0,p_nbr:0.2,max_neighbors:4,tau:0.1"
 CTRL_im_rnd="embedding_path:$EMB,p_drop:0.1,p_nbr:0.2,max_neighbors:4,tau:0.1,random_neighbors:true"
 CTRL_imfree_do="embedding_path:$EMB,p_drop:0.0,p_nbr:0.0,max_neighbors:4,tau:0.1,row_dropout:0.3"
+# liger = LIGER baseline (arXiv 2411.18814): text embedding projected into every SID token (frozen
+# content, no regularizers), dense head (softmax over cosine to all items' projected text, tau 0.07),
+# inference: 20 beams + cold-start items re-ranked by the dense head, top 10 reported
+CTRL_liger="embedding_path:$EMB,p_drop:0.0,p_nbr:0.0,max_neighbors:4,tau:0.1,frozen_content:true,liger_weight:1.0,liger_tau:0.07,liger_out_k:10,liger_cold_counts_path:embeddings/item_counts/${DS}.pt"
+# per-level injection variants of imc (2026-12-04): imc_lvl = one adapter per SID level,
+# imc_split = row cut into one chunk per level (no extra parameters)
+CTRL_imc_lvl="$IMBASE,consistency_weight:0.1,level_mode:adapter"
+CTRL_imc_split="$IMBASE,consistency_weight:0.1,level_mode:split"
 ctrl() { local v="CTRL_$1"; echo "${!v}"; }
-train_mo() { case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;;
-  fc|im_drop|im_nbr|im_rnd|imfree_do) echo "model.item_memory={$(ctrl "$1")}" ;; im) echo "model.item_memory={$IMBASE}" ;;
+# ComeIR baseline (arXiv 2605.11447; src/models/components/network_blocks/comeir_memory.py):
+# comeir = 192 rows per hash head (1.6M params on Beauty, matched to the item memory's 1.57M);
+# comeir_l = 8192 rows (16M). tiger_train_flat has no comeir_memory key, hence the '+'.
+COMEIR_ROWS_comeir=192; COMEIR_ROWS_comeir_l=8192
+comeir_mo() { local v="COMEIR_ROWS_$1"; echo "+model.comeir_memory={embedding_path:$EMB,rows:${!v}}"; }
+train_mo() { case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;; plainwide2) echo "$WIDE2" ;;
+  comeir|comeir_l) comeir_mo "$1" ;;
+  fc|im_drop|im_nbr|im_rnd|imfree_do|liger|imc_lvl|imc_split) echo "model.item_memory={$(ctrl "$1")}" ;; im) echo "model.item_memory={$IMBASE}" ;;
   imc_r*|imc_h*) echo "model.item_memory={$IMBASE,consistency_weight:0.1$(size_opts "$1")}" ;;
   imc) echo "model.item_memory={$IMBASE,consistency_weight:0.1}" ;; ims) echo "model.item_memory={$IMBASE,$SCORE}" ;;
   imsc) echo "model.item_memory={$IMBASE,$SCORE,consistency_weight:0.1}" ;;
   imfree) echo "model.item_memory={$IMFREE}" ;; *) echo "bad arch $1" >&2; exit 1 ;; esac; }
 # at unlearn / eval time: consistency is training-only (as in run_item_memory_beauty.sh)
-eval_mo() { local extra="${2:-}"; case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;;
-  fc|im_drop|im_nbr|im_rnd|imfree_do) echo "model.item_memory={$(ctrl "$1")${extra:+,$extra}}" ;;
+eval_mo() { local extra="${2:-}"; case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;; plainwide2) echo "$WIDE2" ;;
+  comeir|comeir_l) comeir_mo "$1" ;;
+  fc|im_drop|im_nbr|im_rnd|imfree_do|liger) echo "model.item_memory={$(ctrl "$1")${extra:+,$extra}}" ;;
+  imc_lvl|imc_split) echo "model.item_memory={$(ctrl "$1" | sed 's/,consistency_weight:0.1//')${extra:+,$extra}}" ;;
   imc_r*|imc_h*) echo "model.item_memory={$IMBASE$(size_opts "$1")${extra:+,$extra}}" ;;
   im|imc) echo "model.item_memory={$IMBASE${extra:+,$extra}}" ;;
   imfree) echo "model.item_memory={$IMFREE${extra:+,$extra}}" ;;
@@ -154,6 +172,7 @@ if [ "$STAGE" = train ]; then
   [ "$TOKENIZER" = letter ] && mo="${mo/model.item_memory=/+model.item_memory=}"
   ovr=(); [ -n "$MAXSTEPS" ] && ovr+=(trainer.max_steps=$MAXSTEPS); [ -n "$mo" ] && ovr+=("$mo")
   ovr+=("${GP_OVR[@]}")
+  [ "$ARCH" = liger ] && ovr+=("+model.top_k_for_generation=20")
   if [ "$RECIPE" = tiger ]; then
     # segment 1, then segment 2 resuming from it (FORCE: the duplicate guard would skip it)
     # EXTEND_FROM=<job>: only append one more resume segment after that job
@@ -268,6 +287,7 @@ if [ "$STAGE" = cleaneval ]; then
     # single-quoted for the --wrap shell: unquoted, its {a,b,...} is brace-expanded into separate
     # words and the model gets a broken item_memory (every memory-off eval failed before 10-28)
     mq=""; [ -n "$mo" ] && mq="'$mo'"
+    [ "$ARCH" = liger ] && mq="$mq +model.top_k_for_generation=20"
     [ -s "$out/csv/version_0/metrics.csv" ] && { echo "skip $out"; continue; }
     run sbatch --parsable --partition=gpu --gpus-per-node=1 -c 8 --mem=64G --time=02:00:00 --output=logs/%j.out \
       --job-name="ce_${DS}_${ARCH}_s${DSEED}_${v}" --wrap "cd $PWD && python -u -m scripts.eval_ckpt_on_test \
