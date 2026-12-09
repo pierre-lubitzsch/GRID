@@ -318,6 +318,18 @@ class ItemExemplarMemory(nn.Module):
         return (self._rows(nid) * w.unsqueeze(-1)).sum(-2)
 
     def forward(self, item_ids: torch.Tensor, drop_mask: torch.Tensor | None = None) -> torch.Tensor:
+        """Memory term, plus (content_term, 2026-12-09) a fixed projected content term that is never
+        dropped or mixed (LIGER's input vector; build_item_memory(content_term=True))."""
+        y = self._forward_mem(item_ids, drop_mask)
+        if getattr(self, "content_adapter", None) is None:
+            return y
+        valid = (item_ids >= 0).unsqueeze(-1)
+        c = self.content_adapter(self.content[item_ids.clamp(min=0)]) * valid.to(y.dtype)
+        if y.dim() == c.dim() + 1:  # per-level modes: (..., L, dim)
+            c = c.unsqueeze(-2)
+        return y + c.to(y.dtype)
+
+    def _forward_mem(self, item_ids: torch.Tensor, drop_mask: torch.Tensor | None = None) -> torch.Tensor:
         """``item_ids`` (..., ) with -1 for padding -> (..., dim) additive term.
 
         ``drop_mask`` (same shape as ``item_ids``, bool): if given, it decides
@@ -395,6 +407,7 @@ def build_item_memory(
     mix_mode: str = "rows",
     mix_k: int = 0,
     align: bool = False,
+    content_term: bool = False,
 ) -> ItemExemplarMemory:
     """Load the frozen item embeddings, find neighbours, build the memory.
 
@@ -445,6 +458,11 @@ def build_item_memory(
         # FLASH-style alignment (2026-12-08): frozen content embeddings + a learned projector
         mem.register_buffer("content", F.normalize(emb.float(), dim=-1), persistent=False)
         mem.align_proj = nn.Linear(int(emb.size(1)), int(mem.values.weight.size(1)), bias=False)
+    if content_term:
+        # learned memory + a fixed content term (LIGER + memory, 2026-12-09)
+        if not hasattr(mem, "content"):
+            mem.register_buffer("content", F.normalize(emb.float(), dim=-1), persistent=False)
+        mem.content_adapter = nn.Linear(int(emb.size(1)), int(dim))
     if frozen_content:
         with torch.no_grad():
             mem.values.weight.copy_(F.normalize(emb.float(), dim=-1))
