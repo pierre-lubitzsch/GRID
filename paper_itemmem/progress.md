@@ -1,0 +1,70 @@
+# Progress: item memory paper
+
+Last update: 2026-12-09 13:45. Branch `item_memory` (local commits, push needs the user's GitHub auth).
+Plan: `paper_itemmem/plan.md`. Paper (ICML 2027 template): `paper_itemmem/overleaf/` (main.tex + sections/).
+Decks: `paper_itemmem/slides/` (results deck, math/ICML deck; 16:9). Analysis outputs: `paper_itemmem/analysis/`.
+Older run log: `GRID/ITEMMEM_STATUS.md`, `GRID/item_memory_cur.md`.
+
+## Framing (agreed)
+GenRec → rare-item problem → regularized explicit item memory (RIM; RIM-C = + consistency loss).
+Accuracy paper; unlearning compatibility is one section. No cold-start framing (rare items, not unseen).
+Title: "Beyond Semantic IDs: Regularized Explicit Item Memory for Generative Recommendation".
+Venue: ICML 2027 vs. SIGIR still open (abstract deadline Jan 14, 2027). No NQ320k. Sports stays.
+
+## Results so far (N@10, 5 seeds unless noted; `_es` = repository recipe, `_gp40rk` = GRID paper recipe)
+
+| result | numbers | status |
+|---|---|---|
+| main (gp40rk), TIGER → RIM | Beauty .0337 → .0404 (+20%), Sports .0188 → .0208 (+11%), Toys .0304 → .0381 (+25%) | done, in paper |
+| main (es) | +15% / +6% / +25% (RIM); RIM-C +15% / +5% / +26% | done |
+| popularity thirds (RIM-C vs TIGER) | rarest +110% / +244%* / +77%, popular +2% / -4% / +10% (Beauty / Sports / Toys) | done |
+| history x target rarity | gain follows target rarity, not history | done |
+| capacity: wider FFN | -3% / -1% / -4% | done; Sports-matched (d_ff 2179) running |
+| unregularized table / + row dropout | -1% / -22% / +6%; +7% / -19% / +13% | done |
+| null dropout only / row mixing only / random mixing | +1/-19/+14; +13/+3/+24; +15/+2/+25 % | done |
+| frozen content rows (fc) | +5% / +15% / +6%; by popularity third Sports: +204/+47/+10 %, i.e. fc does not hurt popular items (RIM-C popular -4%) | done |
+| row vs content alignment | corr(row sim, content sim) ~0.01; kNN rows barely more similar than random | done |
+| representation analysis | rows orthogonal to codes (CKA ~0.01), collaborative signal, break prefix collapse (sibling cos .76-.86 → .44), more uniform | done, in paper (Section "What does the memory learn?") |
+| prefix sharing | rare items sharing a prefix with a popular item: 99-100% / 40-48% / 3.5-12% at depth 1 / 2 / 3 | done, in paper |
+| memory size | 64-d or top-50% rows keep 90-116% of the gain; int8 free | done |
+| LETTER + RIM-C | +3.9% / -5.4% / +8.3% | done |
+| RPG + RIM-C | Beauty +0.3%, Sports -5.0% (0/5), Toys +7.2% (4/4 seeds) | done (Toys seed 11 running) |
+| ComeIR (our reimpl., representation side only) | -1.4% / +1.6% / -10.9% (Toys 2 seeds); large table (16M) -20 / -17 / -32 % | 25/30 done |
+| SASRec / BERT4Rec | reported in TIGER: SASRec .0318 / .0192 / .0374 (RIM better in NDCG); ours (full-softmax CE): .0435 / .0227 / .0473 (stronger) | done; paper main table uses reported, appendix ours |
+| user history length (5-core: no new users) | RIM-C gains in all thirds; shortest third gains less on Beauty (+11% vs +18%) | done |
+| Video Games 2023 (time split) | seen targets: new users +16%, returning +20% (RIM-C); unseen targets 0 for every model (SID decoding never reaches untrained prefixes) | done |
+| poisoned grids (Beauty, Toys, 15 cells), unlearning | gains survive F+R / NAU; SH ~0; spam in backbone; MUNKEY key deletion 16% | done |
+| inference cost | unchanged (262-274 s Beauty test, TIGER vs RIM-C vs int8) | done |
+
+*tiny base, worst seed -37%.
+
+## Running / queued (watcher: `GRID/scripts/watch_20261209.sh`; restart after a session restart)
+
+| experiment | job list (GRID/logs/) | state |
+|---|---|---|
+| ComeIR (2 sizes x 3 datasets x 5 seeds) | comeir_submit_20261204.tsv | 25 done, 5 running |
+| LIGER 4+4 | liger_submit_20261204.tsv | 15 pending |
+| LIGER + RIM-C 4+4 (liger_imc) | liger_imc_submit_20261209.tsv | 30 pending |
+| LIGER 6+6, LIGER + RIM-C 6+6, TIGER 6+6 | liger66_submit_20261209.tsv | 75 pending |
+| per-level injection (imc_lvl, imc_split) | level_submit_20261208.tsv | 5 running, 35 pending |
+| row-mixing mechanism tests (noise, mean row, p 0.1/0.4/0.6, one random item) | mixing_submit_20261208.tsv | 120 pending |
+| FLASH-style alignment of rows (lambda 0.1 / 1) | align_submit_20261208.tsv | 40 pending |
+| rare-item reweighting baseline (alpha 0.5 / 1, + popularity-bucket evals) | reweight_submit_20261209.tsv | waits for smoke job 11910672 |
+| prefix shared vs. alone evals | prefix_eval_submit_20261209.txt | 90 pending |
+| RPG Sports / Toys | rpg_sports_toys_submit_20261208.tsv | 19 done, 1 running |
+| Sports matched capacity control (plainwide2) | (ids 11855658-62) | running |
+
+Queue: about 170 GPU trainings pending at 10 at a time (several days). Disk: 354 GB free (enough).
+
+## Paper status
+- Restructured to the rare-item narrative (abstract, intro with pro/contra table, related work incl. DiscRec,
+  LIGER, two-tower distinction), prefix section, representation section with t-SNE figure, controls, cold start,
+  SASRec (reported in main, ours in appendix).
+- TODO in the paper: ComeIR / LIGER numbers, prefix-gain result, mechanism tests, reweighting baseline, RPG
+  Sports/Toys, Wang and Isola citation, AI Use Statement, some bib entries (MUNKEY, DiscRec full ref).
+- To upload to Overleaf after each change: changed files in `overleaf/sections/`, `main.tex`, `figures/`.
+
+## Open decisions
+- Venue (ICML 2027 vs. SIGIR).
+- Whether to move LIGER runs to the front of the queue.
+- DiscRec port (arXiv only; cite, port only if time allows); ETEGRec optional.

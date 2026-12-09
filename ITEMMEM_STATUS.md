@@ -69,3 +69,8 @@ All new training on H200 (`TRAIN_GRES`; the Beauty grid and the original MUNKEY 
   plain/imsc for mid d2/3/5, new `imclean` model for im on all 15 cells, clone-append x5;
   Toys `cleanref_{plain,im,imsc}` models x 15 cells.
 Next once these are in: forget-only F+R (no retain data) on a subset of cells.
+
+## 2026-12-09: current progress moved to paper_itemmem/progress.md
+
+The up-to-date progress (results, running job lists, paper status, open decisions) is kept in
+`paper_itemmem/progress.md`; the plan is in `paper_itemmem/plan.md`.
