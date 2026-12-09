@@ -67,8 +67,9 @@ regularizer, not as content sharing.
 \item \textbf{When it helps.} The gain shrinks as identifiers become more informative (TIGER $>$ LETTER
 $>$ RPG; Table~\ref{tab:backbones}), and it is largest for rare items whose code prefix no popular item
 shares (Section~\ref{sec:prefix}).
-\item \textbf{What the memory learns.} \todo{representation analysis: SID vs.\ memory representations,
-separation of rare items, collaborative signal in the rows.}
+\item \textbf{What the memory learns.} The rows are orthogonal to the codes, encode collaborative
+rather than content signal, and separate items that share a code prefix, which are nearly
+indistinguishable in TIGER's input (Section~\ref{sec:repr}).
 \item \textbf{It is cheap and compatible with unlearning:} no inference cost, half the memory or int8
 rows keep the gain (Table~\ref{tab:size}), and standard unlearning removes injected data while the gain
 survives (Section~\ref{sec:unlearning}).

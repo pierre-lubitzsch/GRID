@@ -119,6 +119,50 @@ so the shared code embeddings they rely on receive almost no signal relevant to 
 updated only by its occurrences, is not affected by this. \todo{gain of \method{} on rare targets whose
 2-code prefix is shared with a popular item vs.\ not (evaluations queued).}
 
+\subsection{What does the memory learn?}
+\label{sec:repr}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/tsne_toys_category.pdf}
+\caption{t-SNE of item representations on Toys (seed 2), colored by category: TIGER's SID representation
+(mean of the item's code embeddings), \method{}-C's SID representation, its memory term $Av_i$, and the
+full input representation. SID representations collapse into tight clusters of items that share code
+prefixes; the memory is unrelated to category; together they spread items within category regions.}
+\label{fig:tsne}
+\end{figure*}
+\begin{table*}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{lccc}
+\toprule
+mean of 5 seeds & Beauty & Sports & Toys \\
+\midrule
+linear CKA(SID repr., memory rows)            & .013 & .006 & .011 \\
+category probe: SID repr.\ / rows             & .94 / .37 & .86 / .41 & .92 / .17 \\
+popularity probe: SID repr.\ / rows           & .42 / .54 & .42 / .54 & .45 / .51 \\
+cos.\ to 3-code siblings, rare items: TIGER / \method{}-C & .85 / .44 & .86 / .44 & .76 / .44 \\
+uniformity (lower = more uniform): TIGER / \method{}-C   & $-1.77$ / $-2.75$ & $-1.89$ / $-3.21$ & $-1.88$ / $-3.14$ \\
+Spearman with co-occurrence: TIGER / \method{}-C        & .13 / .22 & .10 / .19 & .12 / .27 \\
+\bottomrule
+\end{tabular}
+\caption{What SID representations and memory rows encode. Probes: 5-fold accuracy of a linear
+classifier (category: second level of the Amazon category path; popularity: thirds). Uniformity and
+alignment as in Wang and Isola (2020).}
+\label{tab:repr}
+\end{table*}
+Table~\ref{tab:repr} and Figure~\ref{fig:tsne} compare the item representation TIGER's encoder reads
+(the mean of the item's code embeddings) with \method{}'s memory rows. The rows are \emph{orthogonal}
+to the codes (linear CKA $\approx$ 0.01): they carry little category information, which the codes
+already hold, and more popularity information. In TIGER, items that share a code prefix are nearly
+indistinguishable at the input (cosine .76 to .86 between rare items and their 3-code siblings); with the
+memory the cosine drops to .44 and the representation space becomes much more uniform, while category
+regions remain. The rows encode collaborative rather than content signal: their similarity tracks
+co-occurrence in user histories more than content similarity, and the full input representation tracks
+co-occurrence better than TIGER's. The memory thus adds exactly the item-specific, collaborative signal
+that shared codes cannot hold; the effect is similar for rare and popular items, but only rare items lack
+any other source of it (Section~\ref{sec:prefix}). \todo{cite Wang and Isola 2020 (add bib entry).}
+
 \subsection{Is it capacity, or content?}
 \label{sec:capacity}
 \begin{table}[t]
