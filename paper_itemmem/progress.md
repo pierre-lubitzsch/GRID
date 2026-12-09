@@ -56,6 +56,14 @@ Venue: ICML 2027 vs. SIGIR still open (abstract deadline Jan 14, 2027). No NQ320
 
 Queue: about 170 GPU trainings pending at 10 at a time (several days). Disk: 354 GB free (enough).
 
+## Hardware record (reproducibility)
+`paper_itemmem/analysis/job_hardware.tsv`: one row per SLURM job (training, unlearning, evals, chains) with node,
+GPU type, number of GPUs, start, elapsed, state and run directory, from `sacct` + `sinfo` (node -> GPU type).
+Refresh after runs finish (keeps earlier rows, since SLURM accounting can expire):
+`cd GRID && python -m scripts.job_hardware --out ../paper_itemmem/analysis/job_hardware.tsv`.
+Training ran on mixed GPU types (pgpu: A100-SXM4 80/40 GB, H100 80 GB, H200; evals on gpu: A100-PCIe), all with
+2 GPUs per training job and deterministic mode; state this in the paper's reproducibility section.
+
 ## Paper status
 - Restructured to the rare-item narrative (abstract, intro with pro/contra table, related work incl. DiscRec,
   LIGER, two-tower distinction), prefix section, representation section with t-SNE figure, controls, cold start,
