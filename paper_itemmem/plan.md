@@ -83,9 +83,23 @@ On trained checkpoints (TIGER, im, imc; Beauty and Toys; seed 2, then all seeds 
 ### 3.4 More SID-based backbones [new / running]
 Done: TIGER (RQ-VAE and RK-Means SIDs), LETTER, RPG (Beauty). Running: RPG on Sports / Toys, ComeIR and
 LIGER (as baselines). Candidates to add:
-- **FLASH** (Kidist's suggestion, arXiv 2610.07402): SimHash SIDs + parallel decoding; can reuse our RPG
-  port with SimHash IDs (about 1 day of work + 30 trainings).
-- ETEGRec or ActionPiece if code allows (more effort; decide after FLASH).
+Priority (user, 2026-12-09): methods close to TIGER / LETTER, i.e. RQ-VAE or RQ-KMeans tokenizers with
+an autoregressive decoder, where the memory can plausibly help:
+Survey (2026-12-09; R@10 / N@10 as reported, each paper's own TIGER re-run):
+- **LIGER** (TMLR 2025, github.com/facebookresearch/liger): T5 + frozen 3x256 RQ-VAE; adds a projected
+  sentence-T5 text vector to every SID token input, exactly where our memory goes, plus a dense head.
+  Our port is already queued as a baseline (15 runs). Next step: **memory on top of LIGER**, which tests
+  "learned item memory vs. fixed content vector" directly. Highest value, low effort.
+- **DiscRec** (arXiv 2506.15576, github.com/Ten-Mao/DiscRec): plug-in for TIGER and LETTER (item-position
+  embeddings + same-item attention branch, no per-item parameters). Closest published competitor: cite in
+  any case; as a baseline about 2 to 3 days.
+- **ETEGRec** (SIGIR 2025, github.com/RUCAIBox/ETEGRec): end-to-end RQ-VAE + T5, the strongest RQ method,
+  but evaluated only on Amazon 2023 and its SIDs change during training; about one week. Optional.
+- EAGER (KDD 2024): hierarchical k-means codes, not RQ, encoder may take item IDs; lower fit.
+- Cheap extra rows: GRID tokenizer variants (RQ-KMeans done; RVQ), config only.
+- Rejected: SETRec, MQL4GRec, LC-Rec (unordered / multimodal / LLM-7B).
+- Lower priority: FLASH (Kidist's suggestion; SimHash + parallel decoding, closer to RPG, where the memory
+  did not help). Its alignment loss is already being tested on our memory (Section 3.5).
 
 ### 3.5 Mechanism (row mixing) [running]
 60 trainings: noise vs. rows, mean row, mixing probability 0.1 / 0.4 / 0.6, one random item; plus the
@@ -105,10 +119,10 @@ ComeIR (30), LIGER (15), per-level injection (20), Sports matched capacity contr
 (20). About 210 jobs queued, 10 GPU trainings at a time: about 4 to 5 days.
 
 ## 4. Decisions
-- [decide] Venue: ICML 2027 vs. SIGIR (meeting today). If ICML: non-recommendation experiment
-  (generative document retrieval with semantic doc-IDs, NQ320k), about one week, not started.
-- [decide] Which extra SID backbone after FLASH (ETEGRec / ActionPiece / none).
-- [decide] Sports: keep in the main table or move to appendix with the "when it helps" analysis.
+- [done] No NQ320k / non-recommendation experiment (user, 2026-12-09).
+- [done] Sports stays in the main table for now.
+- [done] Extra backbones: RQ-VAE / RQ-KMeans based methods close to TIGER and LETTER (Section 3.4).
+- [decide] Venue (ICML 2027 vs. SIGIR).
 
 ## 5. Order of work
 1. Now, no GPU needed: statistics script (3.7), representation analysis (3.3), prefix-gain split (3.1),

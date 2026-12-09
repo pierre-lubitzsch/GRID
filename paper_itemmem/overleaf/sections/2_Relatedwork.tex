@@ -9,8 +9,12 @@ GLoSS~\citep{gloss} generates item text with an LLM and retrieves by dense searc
 \paragraph{Hybrids of IDs, content and memory.} ComeIR~\citep{comeir} is the closest prior work:
 it augments SID-token embeddings with a conditional memory indexed by hashed SID n-grams and reports
 that larger memories help. Our memory is indexed by the item itself, not by hashed SID prefixes.
-LIGER~\citep{liger} combines generative and dense retrieval and reports better cold-start
-recommendation; DiscRec~\citep{discrec} separates semantic and collaborative signals.
+LIGER~\citep{liger} adds a projected text embedding of the item to every SID token input and a dense
+retrieval head; a fixed content vector where \method{} uses a learned, regularized one.
+DiscRec~\citep{discrec}, a plug-in for TIGER and LETTER, separates within-item attention from
+collaborative signals with item-position embeddings and a gated branch, without per-item parameters.
+Two-tower and other representation-based recommenders score items by an item embedding over the whole
+catalogue; \method{} uses item vectors only as input features and keeps generative decoding.
 MUNKEY~\citep{munkey} uses a per-instance exemplar memory with pathway dropout so that instances
 can be deleted by removing their keys; our regularizers are adapted from it.
 \paragraph{ID-based sequential recommenders.} SASRec~\citep{sasrec} and BERT4Rec~\citep{bert4rec}

@@ -95,6 +95,30 @@ rare ones. Memory rows of history items therefore help the model \emph{generate}
 by giving each item in the context an identity beyond its shared codes, so that the decoder learns
 item-specific transitions instead of transitions between popular code prefixes.
 
+\subsection{Why rare items: shared prefixes}
+\label{sec:prefix}
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+rare items (bottom third) & 1 code & 2 codes & 3 codes \\
+\midrule
+prefix shared with a popular item & 99--100\% & 40--48\% & 3.5--12\% \\
+prefix trained by no other item   & 0--0.2\%  & 25--35\% & 73--92\% \\
+\bottomrule
+\end{tabular}
+\caption{Prefix sharing between rare and popular items (top third by training frequency), ranges over
+Beauty, Sports, Toys and the RQ-VAE and RK-Means tokenizers.}
+\label{tab:prefix}
+\end{table}
+Popular items train the first code of rare items, but rarely anything deeper
+(Table~\ref{tab:prefix}): beyond the first code, most rare items are the only item in their prefix group,
+so the shared code embeddings they rely on receive almost no signal relevant to them. An item's own row,
+updated only by its occurrences, is not affected by this. \todo{gain of \method{} on rare targets whose
+2-code prefix is shared with a popular item vs.\ not (evaluations queued).}
+
 \subsection{Is it capacity, or content?}
 \label{sec:capacity}
 \begin{table}[t]
