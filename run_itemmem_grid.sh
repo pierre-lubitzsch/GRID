@@ -145,6 +145,9 @@ CTRL_im_al1="$IMBASE,align_weight:1.0"
 # liger_imc (2026-12-09): LIGER (fixed projected text term + dense head + merged candidates) PLUS the
 # learned, regularized item memory with consistency (imc): input = codes + content term + memory term
 CTRL_liger_imc="$IMBASE,consistency_weight:0.1,content_term:true,liger_weight:1.0,liger_tau:0.07,liger_out_k:10,liger_cold_counts_path:embeddings/item_counts/${DS}.pt"
+# LIGER in its paper's backbone size (6 + 6 T5 layers instead of our 4 + 4; 2026-12-09): liger66, liger66_imc
+CTRL_liger66="$CTRL_liger"; CTRL_liger66_imc="$CTRL_liger_imc"
+L66=(model.huggingface_model.config.num_layers=6 model.decoder.config.num_layers=6)
 ctrl() { local v="CTRL_$1"; echo "${!v}"; }
 # ComeIR baseline (arXiv 2605.11447; src/models/components/network_blocks/comeir_memory.py):
 # comeir = 192 rows per hash head (1.6M params on Beauty, matched to the item memory's 1.57M);
@@ -156,7 +159,7 @@ RW() { echo "+model.target_reweight={alpha:$1,counts_path:embeddings/item_counts
 train_mo() { case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;; plainwide2) echo "$WIDE2" ;;
   plain_rw05) RW 0.5 ;; plain_rw1) RW 1.0 ;;
   comeir|comeir_l) comeir_mo "$1" ;;
-  fc|im_drop|im_nbr|im_rnd|imfree_do|liger|imc_lvl|imc_split|im_noise|im_mean|im_p01|im_p04|im_p06|im_rnd1|im_al01|im_al1|liger_imc) echo "model.item_memory={$(ctrl "$1")}" ;; im) echo "model.item_memory={$IMBASE}" ;;
+  fc|im_drop|im_nbr|im_rnd|imfree_do|liger|imc_lvl|imc_split|im_noise|im_mean|im_p01|im_p04|im_p06|im_rnd1|im_al01|im_al1|liger_imc|liger66|liger66_imc) echo "model.item_memory={$(ctrl "$1")}" ;; im) echo "model.item_memory={$IMBASE}" ;;
   imc_r*|imc_h*) echo "model.item_memory={$IMBASE,consistency_weight:0.1$(size_opts "$1")}" ;;
   imc) echo "model.item_memory={$IMBASE,consistency_weight:0.1}" ;; ims) echo "model.item_memory={$IMBASE,$SCORE}" ;;
   imsc) echo "model.item_memory={$IMBASE,$SCORE,consistency_weight:0.1}" ;;
@@ -165,8 +168,8 @@ train_mo() { case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;; plainwide
 eval_mo() { local extra="${2:-}"; case "$1" in plain) echo "" ;; plainwide) echo "$WIDE" ;; plainwide2) echo "$WIDE2" ;;
   plain_rw05|plain_rw1) echo "" ;;
   comeir|comeir_l) comeir_mo "$1" ;;
-  fc|im_drop|im_nbr|im_rnd|imfree_do|liger|im_noise|im_mean|im_p01|im_p04|im_p06|im_rnd1|im_al01|im_al1) echo "model.item_memory={$(ctrl "$1")${extra:+,$extra}}" ;;
-  imc_lvl|imc_split|liger_imc) echo "model.item_memory={$(ctrl "$1" | sed 's/,consistency_weight:0.1//')${extra:+,$extra}}" ;;
+  fc|im_drop|im_nbr|im_rnd|imfree_do|liger|liger66|im_noise|im_mean|im_p01|im_p04|im_p06|im_rnd1|im_al01|im_al1) echo "model.item_memory={$(ctrl "$1")${extra:+,$extra}}" ;;
+  imc_lvl|imc_split|liger_imc|liger66_imc) echo "model.item_memory={$(ctrl "$1" | sed 's/,consistency_weight:0.1//')${extra:+,$extra}}" ;;
   imc_r*|imc_h*) echo "model.item_memory={$IMBASE$(size_opts "$1")${extra:+,$extra}}" ;;
   im|imc) echo "model.item_memory={$IMBASE${extra:+,$extra}}" ;;
   imfree) echo "model.item_memory={$IMFREE${extra:+,$extra}}" ;;
@@ -192,6 +195,7 @@ if [ "$STAGE" = train ]; then
   ovr=(); [ -n "$MAXSTEPS" ] && ovr+=(trainer.max_steps=$MAXSTEPS); [ -n "$mo" ] && ovr+=("$mo")
   ovr+=("${GP_OVR[@]}")
   [[ "$ARCH" == liger* ]] && ovr+=("+model.top_k_for_generation=20")
+  [[ "$ARCH" == liger66* ]] && ovr+=("${L66[@]}")
   if [ "$RECIPE" = tiger ]; then
     # segment 1, then segment 2 resuming from it (FORCE: the duplicate guard would skip it)
     # EXTEND_FROM=<job>: only append one more resume segment after that job
@@ -307,6 +311,7 @@ if [ "$STAGE" = cleaneval ]; then
     # words and the model gets a broken item_memory (every memory-off eval failed before 10-28)
     mq=""; [ -n "$mo" ] && mq="'$mo'"
     [[ "$ARCH" == liger* ]] && mq="$mq +model.top_k_for_generation=20"
+    [[ "$ARCH" == liger66* ]] && mq="$mq ${L66[*]}"
     [ -s "$out/csv/version_0/metrics.csv" ] && { echo "skip $out"; continue; }
     run sbatch --parsable --partition=gpu --gpus-per-node=1 -c 8 --mem=64G --time=02:00:00 --output=logs/%j.out \
       --job-name="ce_${DS}_${ARCH}_s${DSEED}_${v}" --wrap "cd $PWD && python -u -m scripts.eval_ckpt_on_test \
