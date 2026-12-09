@@ -51,19 +51,19 @@ compressible to 1/8), no inference cost.
 
 ## 3. Experiments and analyses
 
-### 3.1 Prefix sharing vs. gain [new, eval only]
+### 3.1 Prefix sharing vs. gain [running, 90 evals]
 Split rare test targets by whether their depth-2 prefix is shared with a popular item; prediction: larger
 gain where it is not shared. Cost: one split script + about 60 evals (Beauty, Sports, Toys x 5 seeds x
 TIGER / imc).
 
-### 3.2 Baseline: stronger updates for rare items [new, about 30 trainings]
+### 3.2 Baseline: stronger updates for rare items [running, 30 trainings + popularity-bucket evals]
 TIGER with inverse-frequency loss weighting of the target (weight n_i^-alpha, alpha in {0.5, 1}), the
 standard long-tail baseline. Prediction (from 1.1): it upweights rare targets but still trains shared code
 embeddings, so it trades popular-item accuracy for rare-item accuracy, whereas the memory improves rare items
 without hurting popular ones. Beauty, Toys x 5 seeds x 2 alphas = 20 trainings (+ Sports if useful), plus
 popularity-bucket evals.
 
-### 3.3 What is learned in SIDs vs. item rows: representation analysis [new, CPU only]
+### 3.3 What is learned in SIDs vs. item rows: representation analysis [done, paper Section 'What does the memory learn?'; paper_itemmem/analysis/]
 On trained checkpoints (TIGER, im, imc; Beauty and Toys; seed 2, then all seeds for the numbers):
 - **Item representations compared:** (a) SID representation = mean of the item's code embeddings,
   (b) memory row v_i, (c) full input representation (a) + A v_i.
@@ -110,7 +110,7 @@ predictions in the math deck.
 Beauty / Sports / Toys: history-length thirds (5-core has no new users). Video Games: new vs. returning
 user x seen vs. unseen target. 415 evals queued (also frozen content rows by popularity).
 
-### 3.7 Statistics everywhere [new, no runs]
+### 3.7 Statistics everywhere [done: GRID/scripts/paper_stats.py -> paper_itemmem/analysis/stats.md]
 One script that prints, for every table, mean ± std over seeds and the paired gain with a bootstrap 95% CI
 and Wilcoxon / paired t p-values; tables generated from it so the paper and slides stay consistent.
 
@@ -122,6 +122,7 @@ ComeIR (30), LIGER (15), per-level injection (20), Sports matched capacity contr
 - [done] No NQ320k / non-recommendation experiment (user, 2026-12-09).
 - [done] Sports stays in the main table for now.
 - [done] Extra backbones: RQ-VAE / RQ-KMeans based methods close to TIGER and LETTER (Section 3.4).
+- [done] Memory on top of LIGER: being implemented (liger_imc, 15 runs). DiscRec: arXiv only (June 2025, Fuli Feng's group), cite and discuss; port only if time allows.
 - [decide] Venue (ICML 2027 vs. SIGIR).
 
 ## 5. Order of work

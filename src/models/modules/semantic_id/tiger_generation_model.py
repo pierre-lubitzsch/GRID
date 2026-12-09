@@ -574,6 +574,7 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
         munkey_memory: Optional[Dict[str, Any]] = None,
         group_memory: Optional[Dict[str, Any]] = None,
         comeir_memory: Optional[Dict[str, Any]] = None,
+        target_reweight: Optional[Dict[str, Any]] = None,
         should_check_prefix: bool = False,
         should_add_sep_token: bool = True,
         item_token_aggregation: Optional[Union[str, Dict[str, Any]]] = None,
@@ -815,6 +816,14 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
                 embedding_path=str(cm["embedding_path"]), rows=int(cm.get("rows", 192)),
                 seed=int(cm.get("seed", 0)),
             )
+        # Rare-item baseline (2026-12-09, plan 3.2): weight each training example by n_i^-alpha of
+        # its target item (n_i: training count from counts_path), normalized to mean 1 per batch.
+        self._reweight_alpha = 0.0
+        if target_reweight is not None:
+            self._reweight_alpha = float(target_reweight.get("alpha", 0.0))
+            _rc = torch.load(str(target_reweight["counts_path"]), map_location="cpu", weights_only=False).float()
+            self.register_buffer("_reweight_w", _rc.clamp(min=1.0).pow(-self._reweight_alpha), persistent=False)
+            self._ensure_item_id_map()  # target code tuple -> item id lookup
         self.item_memory = None
         if item_memory is not None:
             im = dict(item_memory)
@@ -847,6 +856,7 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
                 mix_mode=str(im.get("mix_mode", "rows")),
                 mix_k=int(im.get("mix_k", 0)),
                 align=float(im.get("align_weight", 0.0)) > 0,
+                content_term=bool(im.get("content_term", False)),
             )
             # FLASH-style semantic alignment of the memory rows (2026-12-08), weight lambda
             self._item_align_weight = float(im.get("align_weight", 0.0))
@@ -927,8 +937,8 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
             # after BOS (as for the item score), not a pooled encoder output.
             self._liger_weight = float(im.get("liger_weight", 0.0))
             if self._liger_weight > 0:
-                if not im.get("frozen_content"):
-                    raise ValueError("liger_weight needs item_memory.frozen_content=true")
+                if not (im.get("frozen_content") or im.get("content_term")):
+                    raise ValueError("liger_weight needs item_memory.frozen_content=true or content_term=true")
                 self._liger_tau = float(im.get("liger_tau", 0.07))
                 self._liger_out_k = int(im.get("liger_out_k", 10))
                 self.liger_head = torch.nn.Linear(int(self.embedding_dim), int(self.embedding_dim))
@@ -2887,6 +2897,8 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
     def _liger_item_text(self) -> torch.Tensor:
         """L2-normalized projected text embedding of every item (N, d)."""
         im = self.item_memory
+        if getattr(im, "content_adapter", None) is not None:  # liger_imc: dense target = content term
+            return F.normalize(im.content_adapter(im.content), dim=-1)
         return F.normalize(im.adapter(im.values.weight), dim=-1)
 
     def _liger_loss(self, h0: torch.Tensor, fut_ids: torch.Tensor) -> torch.Tensor:
@@ -3054,9 +3066,18 @@ class SemanticIDEncoderDecoder(SemanticIDGenerativeRecommender):
 
         # the label locations is shared for all semantic id hierarchies
         loss = 0
+        _w = None
+        if self.training and getattr(self, "_reweight_alpha", 0.0) > 0:
+            _tgt = self._codes_to_item_ids(fut_ids[:, : int(self.num_hierarchies)].long().unsqueeze(1)).squeeze(1)
+            _w = torch.where(_tgt >= 0, self._reweight_w[_tgt.clamp(min=0)], torch.ones_like(_tgt, dtype=torch.float))
+            _w = (_w / _w.mean()).detach()
         for hierarchy in range(self.num_hierarchies):
 
             input = self.decoder.decoder_mlp[hierarchy](model_output[:, hierarchy])
+            if _w is not None:
+                loss += (torch.nn.functional.cross_entropy(
+                    input, fut_ids[:, hierarchy].long(), reduction="none") * _w).mean()
+                continue
             loss += self.loss_function(
                 input=input,
                 target=fut_ids[:, hierarchy].long(),
