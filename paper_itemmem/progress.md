@@ -72,6 +72,11 @@ Training ran on mixed GPU types (pgpu: A100-SXM4 80/40 GB, H100 80 GB, H200; eva
   Sports/Toys, Wang and Isola citation, AI Use Statement, some bib entries (MUNKEY, DiscRec full ref).
 - To upload to Overleaf after each change: changed files in `overleaf/sections/`, `main.tex`, `figures/`.
 
+## Decisions 2026-12-09 (later)
+- FLASH (NeurIPS 2026, github.com/KevinC2015/Flash): reproduce + FLASH + memory, 3 datasets x 5 seeds (agent, gpu partition).
+- 2014 cold start: seen/unseen-target split eval-only (90 evals, logs/coldgrid2014_eval_submit_20261209.txt);
+  no new users in 5-core data (history-length split instead). TIGER 5% item-holdout protocol: skipped (user).
+
 ## Open decisions
 - Venue (ICML 2027 vs. SIGIR).
 - Whether to move LIGER runs to the front of the queue.
