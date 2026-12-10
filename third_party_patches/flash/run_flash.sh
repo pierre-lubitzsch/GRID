@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #SBATCH --partition=gpu
-#SBATCH --gpus-per-node=1
+#SBATCH --gpus-per-node=nvidia_a100_80gb_pcie:1  # >= 80 GB: Sports OOMs on 40 GB (2026-12-10)
 #SBATCH -c 16
 #SBATCH --mem=96G
 #SBATCH --time=24:00:00

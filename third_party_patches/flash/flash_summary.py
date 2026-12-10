@@ -9,7 +9,7 @@ import sys
 tsv = sys.argv[1] if len(sys.argv) > 1 else "logs/flash_submit_20261209.tsv"
 R = {}
 for line in open(tsv):
-    model, cat, seed, jid = line.split()
+    model, cat, seed, jid = [x.strip() for x in line.rstrip("\n").split("\t")[:4]]
     try:
         txt = open(f"logs/flash_{jid}.out", errors="ignore").read()
     except FileNotFoundError:

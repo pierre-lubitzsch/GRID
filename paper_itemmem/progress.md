@@ -38,6 +38,19 @@ Venue: ICML 2027 vs. SIGIR still open (abstract deadline Jan 14, 2027). No NQ320
 
 *tiny base, worst seed -37%.
 
+## New results 2026-12-10
+| result | numbers |
+|---|---|
+| FLASH reproduction (official code, OpenAI embeddings) | Beauty .0477 (paper .0489), Toys .0534 (paper .0544); Sports rerun on 80 GB GPUs (OOM on 40 GB) |
+| FLASH + memory | -1.8% on Beauty and Toys (0/5 seeds each): no gain, like RPG (32 codes) |
+| ComeIR (final, 5 seeds) | -1.4% / +1.6% / -7.4% (Beauty / Sports / Toys); 16M version -20 / -17 / -26 % |
+| per-level injection | imc_lvl +11.4%, imc_split +10.7% vs imc +15.1% (Beauty); Toys imc_lvl +26.9% (2 seeds): no gain over imc |
+| prefix shared vs alone (rare targets) | Toys: alone +145% vs shared +47% (as predicted); Beauty: alone +127% vs shared +164% (not); Sports noisy |
+| 2014 unseen targets | 0 for TIGER and imc on all three datasets (as on Video Games) |
+
+Positioning note: FLASH (.0477 Beauty) is stronger than TIGER + RIM (.0404) and tuned SASRec (.0435);
+the memory helps coarse-ID models (TIGER, LETTER), not long-ID models (RPG, FLASH).
+
 ## Running / queued (watcher: `GRID/scripts/watch_20261209.sh`; restart after a session restart)
 
 | experiment | job list (GRID/logs/) | state |
