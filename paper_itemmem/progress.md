@@ -48,6 +48,10 @@ Venue: ICML 2027 vs. SIGIR still open (abstract deadline Jan 14, 2027). No NQ320
 | prefix shared vs alone (rare targets) | Toys: alone +145% vs shared +47% (as predicted); Beauty: alone +127% vs shared +164% (not); Sports noisy |
 | 2014 unseen targets | 0 for TIGER and imc on all three datasets (as on Video Games) |
 
+| FLASH Sports (80 GB rerun) | FLASH .0270 (paper .0285); + memory -2.6% (1/5) |
+| LIGER 4+4 (our port), vs TIGER | Beauty +13.2% (5/5), Sports +24.5% (2 seeds), Toys +2.3% (2 seeds); paper (6+6): +25 / +22 / +27 % |
+| per-level injection (final) | Beauty lvl +11.4%, split +10.7%; Toys lvl +25.1%, split +19.4% (imc +15.1% / +26.2%): no gain |
+
 Positioning note: FLASH (.0477 Beauty) is stronger than TIGER + RIM (.0404) and tuned SASRec (.0435);
 the memory helps coarse-ID models (TIGER, LETTER), not long-ID models (RPG, FLASH).
 
