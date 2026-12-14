@@ -20,7 +20,6 @@ TIGER (paper)~\citep{tiger} & .0454 & .0321 & .0648 & .0384 & .0264 & .0181 & .0
 \multicolumn{13}{l}{\emph{ID-based, as reported with TIGER~\citep{tiger}}} \\
 SASRec            & .0387 & .0249 & .0605 & .0318 & .0233 & .0154 & .0350 & .0192 & .0463 & .0306 & .0675 & .0374 \\
 BERT4Rec          & .0203 & .0124 & .0347 & .0170 & .0115 & .0075 & .0191 & .0099 & .0116 & .0071 & .0203 & .0099 \\
-\todo{ComeIR, LIGER} & & & & & & & & & & & & \\
 \bottomrule
 \end{tabular}
 \caption{Main results, GRID paper recipe, mean of 5 seeds. \method{} = per-item memory with pathway
@@ -40,9 +39,10 @@ recipe (+5.9\%, CI crossing 0). The consistency loss changes accuracy by $-0.8$ 
 (not significant); its use is robustness when entries are missing (Section~\ref{sec:coldstart}).
 Against the SASRec and BERT4Rec results reported with TIGER, \method{} is better in NDCG on all three
 datasets (on Toys, its recall is slightly below SASRec). A SASRec trained by us with full-softmax
-cross-entropy and tuned on validation is stronger than every generative model here
+cross-entropy and tuned on validation is stronger than the TIGER-style models in this table
 (Table~\ref{tab:idrec}); \method{} narrows that gap from 23 to 7\% on Beauty and from 36 to 19\% on
-Toys (N@10). Our claim concerns generative recommenders.
+Toys (N@10). FLASH, a generative model with long identifiers, is stronger still
+(Table~\ref{tab:backbones}). Our claim concerns generative recommenders with coarse identifiers.
 
 \subsection{Where the gain comes from}
 \begin{table}[t]
@@ -116,8 +116,10 @@ Beauty, Sports, Toys and the RQ-VAE and RK-Means tokenizers.}
 Popular items train the first code of rare items, but rarely anything deeper
 (Table~\ref{tab:prefix}): beyond the first code, most rare items are the only item in their prefix group,
 so the shared code embeddings they rely on receive almost no signal relevant to them. An item's own row,
-updated only by its occurrences, is not affected by this. \todo{gain of \method{} on rare targets whose
-2-code prefix is shared with a popular item vs.\ not (evaluations queued).}
+updated only by its occurrences, is not affected by this. Whether the gain is larger for rare targets
+whose 2-code prefix no popular item shares is dataset-dependent: on Toys it is (+145\% vs.\ +47\%), on
+Beauty it is not (+127\% vs.\ +164\%), and Sports is too noisy to tell; the prefix structure motivates the
+memory, but does not alone predict where it helps most.
 
 \subsection{What does the memory learn?}
 \label{sec:repr}
@@ -161,7 +163,7 @@ regions remain. The rows encode collaborative rather than content signal: their 
 co-occurrence in user histories more than content similarity, and the full input representation tracks
 co-occurrence better than TIGER's. The memory thus adds exactly the item-specific, collaborative signal
 that shared codes cannot hold; the effect is similar for rare and popular items, but only rare items lack
-any other source of it (Section~\ref{sec:prefix}). \todo{cite Wang and Isola 2020 (add bib entry).}
+any other source of it (Section~\ref{sec:prefix}). Uniformity and alignment follow~\citet{wangisola}.
 
 \subsection{Is it capacity, or content?}
 \label{sec:capacity}
@@ -232,29 +234,42 @@ Table~\ref{tab:size}: halving the memory keeps 90 to 116\% of the gain, and int8
 nothing (worst model $-0.4\%$), so the memory can be about 8$\times$ smaller than the default.
 Rows for the 25\% most popular items suffice on Beauty but not on Toys.
 
-\subsection{Stronger identifiers}
-\begin{table}[t]
+\subsection{Other backbones and memory-based baselines}
+\begin{table*}[t]
 \centering
 \small
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{lccc}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llccc}
 \toprule
-N@10, 5 seeds & Beauty & Sports & Toys \\
+backbone & identifiers & Beauty & Sports & Toys \\
 \midrule
-TIGER / + \method{}-C   & .0328 / .0377 & .0168 / .0175 & .0302 / .0381 \\
-LETTER / + \method{}-C  & .0383 / .0398 & .0188 / \dn{.0177} & .0358 / .0387 \\
-RPG / + \method{}-C     & .0401 / .0402 & \todo{} & \todo{} \\
+TIGER (4+4)        & RQ-VAE, 4 codes            & .0328 / \up{.0377} & .0168 / .0175 & .0302 / \up{.0381} \\
+LETTER             & learned RQ, 4 codes        & .0383 / \up{.0398} & .0188 / \dn{.0177} & .0358 / \up{.0387} \\
+LIGER (4+4)        & RQ-VAE + text vector       & .0370 / \up{\textbf{.0398}} & \textbf{.0209} / \dn{.0199} & .0326 / \up{.0374} \\
+LIGER (6+6)        & RQ-VAE + text vector       & .0376 / \up{.0391} & .0217 / \dn{.0201}$^{\dagger}$ & .0314 / .0366$^{\dagger}$ \\
+RPG                & OPQ, 32 unordered codes    & .0401 / .0402 & .0240 / \dn{.0227} & .0413 / \up{.0444} \\
+FLASH              & SimHash, 32 unordered codes & .0477 / \dn{.0469} & .0270 / \dn{.0263} & .0534 / \dn{.0525} \\
+\midrule
+ComeIR on TIGER (ours, representation side) & hashed SID n-grams & .0323 & .0170 & .0280 \\
 \bottomrule
 \end{tabular}
-\caption{Repository recipe. LETTER: learned SIDs on TIGER's backbone. RPG: 32 unordered OPQ codes
-per item, parallel decoding.}
+\caption{N@10 without / with \method{}-C (mean of 5 seeds; colored where the paired change is consistent).
+TIGER, LETTER and LIGER: repository recipe; RPG and FLASH: their own recipes (FLASH: official code and
+OpenAI embeddings). LIGER is our reimplementation on TIGER; ComeIR is reimplemented without its
+prediction-side head. $^{\dagger}$fewer seeds (runs in progress).}
 \label{tab:backbones}
-\end{table}
-Table~\ref{tab:backbones}: the memory's benefit shrinks as identifiers become more informative. On
-LETTER it still helps on Beauty (+3.9\%, 5/5 seeds) and Toys (+8.3\%, 5/5) but hurts on Sports
-($-5.4\%$); on RPG, whose 32-token identifiers nearly identify each item, it has no effect ($+0.3\%$).
-LETTER alone (.0383) is better than TIGER with \method{} (.0377) on Beauty. The memory is therefore
-a fix for \emph{coarse} identifiers, not a universal improvement.
+\end{table*}
+Table~\ref{tab:backbones}: the memory helps backbones with short, shared identifiers. On LETTER and on
+LIGER, which already adds a fixed projected text vector to every SID token, it still adds +4 to +15\%
+on Beauty and Toys in every seed; LIGER with \method{} is the best model on Beauty, so a learned item
+vector and a fixed content vector carry different information. On Sports it hurts both, consistent
+with the frozen-content control: there the content signal, not item-specific rows, is what helps. For
+backbones with long identifiers (RPG, FLASH; 32 codes that nearly identify each item) the memory is
+neutral to slightly negative, except on Toys for RPG. FLASH, the strongest model here, gains nothing.
+ComeIR's hashed SID memory does not improve our TIGER ($-1.4$ / $+1.6$ / $-7.4$\%). Injecting a separate
+memory vector per code level (one adapter per level, or one chunk of the row per level) gave no
+further gain (Beauty +11\% and +11\% vs.\ +15\% for \method{}-C). \method{} is therefore a fix for
+\emph{coarse} identifiers, not a universal improvement.
 
 \subsection{Cold start}
 \label{sec:coldstart}
@@ -283,7 +298,8 @@ of the memory: 97\% of the new items have a code prefix that no training target 
 learns to generate only prefixes it was trained on, as SpecGR~\citep{specgr} reports for this split.
 Giving new history items the mix of their nearest seen items' rows changes nothing. An input-side
 memory cannot make new items recommendable; this needs an output-side mechanism such as LIGER's
-dense candidates \todo{LIGER results}.
+dense candidates. On Beauty, Sports and Toys, where only 0.6 to 1.4\% of test targets are unseen, the
+picture is the same: N@10 on unseen targets is 0 for TIGER and \method{}-C alike.
 
 \subsection{Compatibility with unlearning}
 \label{sec:unlearning}

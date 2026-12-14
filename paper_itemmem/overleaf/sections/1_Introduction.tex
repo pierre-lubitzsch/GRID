@@ -64,9 +64,10 @@ so the model learns to use the row as a hint on top of the codes rather than to 
 help, and neither do the same parameters spent on wider layers (Table~\ref{tab:capacity}). Row mixing is
 the key regularizer; mixing with random items works as well as with content neighbours, so it acts as a
 regularizer, not as content sharing.
-\item \textbf{When it helps.} The gain shrinks as identifiers become more informative (TIGER $>$ LETTER
-$>$ RPG; Table~\ref{tab:backbones}), and it is largest for rare items whose code prefix no popular item
-shares (Section~\ref{sec:prefix}).
+\item \textbf{When it helps.} The memory helps backbones with short, shared identifiers (TIGER,
+LETTER) and adds to LIGER's fixed text vector, but not backbones whose 32-code identifiers nearly
+identify each item (RPG, FLASH), nor datasets where content is what matters (Sports;
+Table~\ref{tab:backbones}).
 \item \textbf{What the memory learns.} The rows are orthogonal to the codes, encode collaborative
 rather than content signal, and separate items that share a code prefix, which are nearly
 indistinguishable in TIGER's input (Section~\ref{sec:repr}).

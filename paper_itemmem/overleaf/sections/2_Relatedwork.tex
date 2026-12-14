@@ -4,7 +4,8 @@
 and autoregressive decoding. LETTER~\citep{letter} learns the tokenizer with collaborative and
 diversity regularization; ETEGRec~\citep{etegrec} trains tokenizer and recommender jointly;
 ActionPiece~\citep{actionpiece} makes tokens context-dependent; RPG~\citep{rpg} predicts long,
-unordered SIDs in parallel. GRID~\citep{grid} is the open framework our implementation builds on.
+unordered SIDs in parallel, and FLASH~\citep{flash} builds them training-free with SimHash and adds a
+semantic alignment loss. GRID~\citep{grid} is the open framework our implementation builds on.
 GLoSS~\citep{gloss} generates item text with an LLM and retrieves by dense search.
 \paragraph{Hybrids of IDs, content and memory.} ComeIR~\citep{comeir} is the closest prior work:
 it augments SID-token embeddings with a conditional memory indexed by hashed SID n-grams and reports
