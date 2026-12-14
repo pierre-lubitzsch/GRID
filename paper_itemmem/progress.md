@@ -52,6 +52,19 @@ Venue: ICML 2027 vs. SIGIR still open (abstract deadline Jan 14, 2027). No NQ320
 | LIGER 4+4 (our port), vs TIGER | Beauty +13.2% (5/5), Sports +24.5% (2 seeds), Toys +2.3% (2 seeds); paper (6+6): +25 / +22 / +27 % |
 | per-level injection (final) | Beauty lvl +11.4%, split +10.7%; Toys lvl +25.1%, split +19.4% (imc +15.1% / +26.2%): no gain |
 
+## LIGER vs LIGER + memory (2026-12-14), N@10, 5 seeds unless noted
+| | Beauty | Sports | Toys |
+|---|---|---|---|
+| TIGER 4+4 | .0328 | .0168 | .0302 |
+| TIGER + memory (imc) | .0377 (+15.1%) | .0175 (+5.0%) | .0381 (+26.2%) |
+| LIGER 4+4 | .0370 (+13.2% vs TIGER) | .0209 (+24.5%) | .0326 (+8.0%) |
+| LIGER + memory 4+4 | **.0398 (+7.5% vs LIGER, 5/5)** | .0199 (-4.6%, 1/5) | .0374 (+14.9%, 5/5) |
+| LIGER 6+6 | .0376 | .0217 (3 seeds) | .0314 (3 seeds) |
+| LIGER + memory 6+6 | .0391 (+4.0%, 4/5) | .0201 (-8.6%, 0/3) | .0366 (1 seed) |
+| TIGER 6+6 | pending | pending | pending |
+The memory adds to LIGER's fixed content vector on Beauty and Toys, not on Sports (where content is what helps).
+Best model on Beauty: LIGER + memory. Toys: TIGER + memory alone (.0381) still slightly ahead.
+
 Positioning note: FLASH (.0477 Beauty) is stronger than TIGER + RIM (.0404) and tuned SASRec (.0435);
 the memory helps coarse-ID models (TIGER, LETTER), not long-ID models (RPG, FLASH).
 
