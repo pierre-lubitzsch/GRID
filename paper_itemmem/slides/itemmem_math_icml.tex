@@ -19,7 +19,7 @@
 
 \title{Beyond Semantic IDs}
 \subtitle{Regularized explicit item memory: the method, why it works, and the case for ICML 2027}
-\date{December 8, 2026}
+\date{December 15, 2026}
 
 \begin{document}
 
@@ -273,11 +273,13 @@ the codes already identify the item.
 \footnotesize
 \begin{tabular}{lccc}
 \toprule
-backbone          & codes / item       & N@10, Beauty & gain \\
+backbone          & codes / item       & N@10, Beauty & gain (B / S / T) \\
 \midrule
-TIGER (RQ-VAE)    & 4, shared          & .0328 $\rightarrow$ .0377 & \up{+15\%} \\
-LETTER (learned)  & 4                  & .0383 $\rightarrow$ .0398 & +4\% \\
-RPG (OPQ)         & 32, nearly unique  & .0401 $\rightarrow$ .0402 & +0\% \\
+TIGER (RQ-VAE)    & 4, shared          & .0328 $\rightarrow$ .0377 & \up{+15} / +5 / \up{+26}\% \\
+LETTER (learned)  & 4                  & .0383 $\rightarrow$ .0398 & +4 / \dn{$-5$} / +8\% \\
+LIGER (+ text)    & 4 + text vector    & .0370 $\rightarrow$ .0398 & +8 / \dn{$-5$} / \up{+15}\% \\
+RPG (OPQ)         & 32, nearly unique  & .0401 $\rightarrow$ .0402 & 0 / \dn{$-5$} / +7\% \\
+FLASH (SimHash)   & 32, nearly unique  & .0477 $\rightarrow$ .0469 & \dn{$-2$} / \dn{$-3$} / \dn{$-2$}\% \\
 \bottomrule
 \end{tabular}
 
@@ -287,8 +289,9 @@ RPG (OPQ)         & 32, nearly unique  & .0401 $\rightarrow$ .0402 & +0\% \\
   \item A monotone, explainable boundary: the memory is a fix for
         \emph{coarse} identifiers. Reviewers value knowing when a method
         does not help.
-  \item Frozen content rows (only $A$ learned) recover +5 to 6\% on Beauty
-        / Toys: the rows mostly store what quantization does not.
+  \item The memory adds to LIGER's fixed text vector (best model on Beauty):
+        learned rows and content carry different information. Rows are
+        orthogonal to the codes (CKA $\approx$ 0.01).
 \end{itemize}
 \end{frame}
 
@@ -324,6 +327,7 @@ gain (seeds)                & \up{+20\%} (5/5) & +11\% (4/5) & \up{+25\%} (5/5) 
 \midrule
 SASRec (reported in TIGER)  & .0318 & .0192 & .0374 \\
 SASRec (ours, full-softmax CE) & .0435 & .0227 & .0473 \\
+FLASH (long IDs, NeurIPS'26)   & .0477 & .0270 & .0534 \\
 \bottomrule
 \end{tabular}
 
@@ -363,9 +367,10 @@ Poisoned data (1\% fake users, 15 cells per dataset); forget with F+R or NAU.
 \begin{itemize}
   \item Tuned SASRec is stronger on these datasets; our claim is about
         \emph{generative} recommenders.
+  \item FLASH (long IDs) is stronger than TIGER + memory and does not gain
+        from the memory: the method is a fix for coarse identifiers.
   \item New items: no SID model recommends items absent from training
-        (97\% of new items have an unseen code prefix); an input-side memory
-        cannot change that. LIGER (output-side dense retrieval) is running.
+        (97\% of new items have an unseen code prefix).
   \item Small on Sports; nil on RPG; consistency adds robustness, not
         accuracy.
   \item The second-order view is heuristic; the running tests decide

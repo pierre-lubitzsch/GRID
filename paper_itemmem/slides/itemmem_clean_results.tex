@@ -17,7 +17,7 @@
 
 \title{Beyond Semantic IDs: Regularized Explicit Item Memory}
 \subtitle{Item memory for TIGER: clean study, controls, baselines, poisoned data}
-\date{December 8, 2026}
+\date{December 15, 2026}
 
 \begin{document}
 
@@ -442,6 +442,72 @@ Toys   & rare history    & \up{+58\%} & \up{+19\%} \\
 \end{frame}
 
 % ---------------------------------------------------------------------------
+\begin{frame}{Why rare items: shared prefixes}
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+rare items (bottom third) & 1 code & 2 codes & 3 codes \\
+\midrule
+prefix shared with a popular item & 99--100\% & 40--48\% & 3.5--12\% \\
+prefix trained by no other item   & 0--0.2\%  & 25--35\% & 73--92\% \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\raggedright
+\begin{itemize}\footnotesize
+  \item Popular items train the \emph{first} code of rare items, rarely
+        anything deeper: beyond it, rare items are on their own; their own
+        memory row is updated only by their occurrences.
+  \item Gain for rare targets whose 2-code prefix is unshared vs.\ shared:
+        Toys +145\% vs.\ +47\% (as expected), Beauty +127\% vs.\ +164\%
+        (not), Sports noisy. Motivation, not a predictor.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{What does the memory learn? (Toys, seed 2)}
+\centering
+\includegraphics[width=\linewidth]{figures/tsne_toys_category.png}
+
+\medskip
+\raggedright
+\footnotesize
+t-SNE by category. TIGER's SID representations collapse into tight clusters
+of items sharing code prefixes; the memory is unrelated to category; codes
++ memory spread items out within category regions.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{What does the memory learn? Numbers}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lccc}
+\toprule
+mean of 5 seeds & Beauty & Sports & Toys \\
+\midrule
+CKA(SID repr., memory rows)                    & .013 & .006 & .011 \\
+category probe: SID repr.\ / rows              & .94 / .37 & .86 / .41 & .92 / .17 \\
+popularity probe: SID repr.\ / rows            & .42 / .54 & .42 / .54 & .45 / .51 \\
+cos.\ to 3-code siblings (rare): TIGER / RIM-C & .85 / .44 & .86 / .44 & .76 / .44 \\
+uniformity: TIGER / RIM-C (lower = more spread) & $-1.77$ / $-2.75$ & $-1.89$ / $-3.21$ & $-1.88$ / $-3.14$ \\
+Spearman with co-occurrence: TIGER / RIM-C     & .13 / .22 & .10 / .19 & .12 / .27 \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\raggedright
+\begin{itemize}\footnotesize
+  \item Rows are \textbf{orthogonal to the codes} (new information) and
+        encode \textbf{collaborative} rather than content signal.
+  \item The memory breaks TIGER's prefix collapse and spreads the space out;
+        only rare items lack any other item-specific signal.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
 \begin{frame}{Capacity and memory size}
 \centering
 \footnotesize
@@ -616,33 +682,35 @@ retrained TIGER / item memory  & .0305 / .0368 & .0011 / .0012 \\
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Stronger backbones: LETTER and RPG}
+\begin{frame}{Other backbones: where does the memory help?}
 \centering
-\footnotesize
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{lcccc}
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llccc}
 \toprule
-clean, 5 seeds & TIGER & TIGER + imc & LETTER & LETTER + imc \\
+N@10 without / with RIM-C, 5 seeds & identifiers & Beauty & Sports & Toys \\
 \midrule
-Beauty & .0328 & .0377 \up{+15\%} & .0383 & .0398 \up{+3.9\%} (5/5) \\
-Sports & .0168 & .0175 +5\%        & .0188 & .0177 \dn{$-5.4$\%} (0/5) \\
-Toys   & .0302 & .0381 \up{+26\%} & .0358 & .0387 \up{+8.3\%} (5/5) \\
+TIGER (4+4)  & RQ-VAE, 4 codes       & .0328 / \up{.0377} & .0168 / .0175 & .0302 / \up{.0381} \\
+LETTER       & learned RQ, 4 codes   & .0383 / \up{.0398} & .0188 / \dn{.0177} & .0358 / \up{.0387} \\
+LIGER (4+4)  & RQ-VAE + text vector  & .0370 / \up{\textbf{.0398}} & .0209 / \dn{.0199} & .0326 / \up{.0374} \\
+LIGER (6+6)  & RQ-VAE + text vector  & .0376 / \up{.0391} & .0219 / \dn{.0200} & .0318 / \up{.0376} \\
+TIGER (6+6)  & RQ-VAE, 4 codes       & .0313 / --         & .0169$^{*}$ / --   & .0288$^{*}$ / -- \\
+RPG          & OPQ, 32 codes         & .0401 / .0402      & .0240 / \dn{.0227} & .0413 / \up{.0444} \\
+FLASH        & SimHash, 32 codes     & \textbf{.0477} / \dn{.0469} & \textbf{.0270} / \dn{.0263} & \textbf{.0534} / \dn{.0525} \\
 \midrule
-       & & & RPG & RPG + imc \\
-Beauty & & & .0401 & .0402 +0.3\% (2/5) \\
+ComeIR on TIGER (ours) & hashed n-grams & .0323 & .0170 & .0280 \\
 \bottomrule
 \end{tabular}
 
 \medskip
-\begin{itemize}\footnotesize
-  \item \textbf{LETTER} (learned SIDs on TIGER's backbone): the memory
-        still helps on Beauty and Toys in every seed, but less; its SIDs
-        already carry part of the item information. On Sports it hurts.
-  \item \textbf{RPG} (KDD'25): a 2-layer decoder over 32 unordered OPQ
-        codes per item, all codes predicted in parallel, no beam search.
-        Official code .0407, our port .0399 (seed 2). \textbf{The memory
-        adds nothing} (+0.3\%): 32-code IDs already nearly identify each
-        item. The richer the IDs, the smaller the gain.
+\begin{itemize}\scriptsize
+  \item Memory helps coarse IDs (TIGER, LETTER) and \textbf{adds to LIGER's
+        text vector} (+4 to +19\%, all seeds); LIGER + memory is best on
+        Beauty. Sports: hurts (content is what helps there).
+  \item Long IDs (RPG, FLASH): neutral to negative. FLASH (NeurIPS'26) is
+        the strongest model and gains nothing. ComeIR: no gain.
+  \item Bigger TIGER (6+6) is not better ($-4\%$ Beauty): LIGER at 6+6 is fair.
+        $^{*}$fewer seeds.
 \end{itemize}
 \end{frame}
 
@@ -669,8 +737,10 @@ imc, memory off       & .0051 & .0129 & .0000 \\
         decoding: 97\% of the new items have a code prefix that no
         training item has, and TIGER only generates trained prefixes
         (SpecGR reports the same). Giving new history items their nearest
-        seen items' rows changes nothing. New items need an output-side
-        mechanism (LIGER, running).
+        seen items' rows changes nothing.
+  \item Users: new users +16\%, returning +20\% (seen targets, imc). On
+        Beauty / Sports / Toys (no new users in 5-core): unseen targets 0
+        for all models; short and long histories both gain.
 \end{itemize}
 \end{frame}
 
@@ -706,21 +776,18 @@ BERT4Rec (ours, full-softmax CE) & .0320 & .0199 & .0281 \\
 \end{frame}
 
 % ---------------------------------------------------------------------------
-\begin{frame}{Plan: experiments}
+\begin{frame}{Status: experiments}
 \footnotesize
 \begin{enumerate}
-  \item \textbf{Done:} Toys grid, MUNKEY grid, retrained references,
-        LETTER, RPG, capacity and regularizer controls, memory size, rare
-        item buckets, history vs.\ target split, Video Games cold start,
-        SASRec / BERT4Rec, inference cost.
-  \item \textbf{Running:} ComeIR (2 sizes, 3 datasets, 5 seeds), LIGER
-        (3 datasets, 5 seeds), per-level injection (one adapter per SID
-        level, or one row chunk per level; Beauty, Toys), matched Sports
-        capacity control.
-  \item \textbf{Running:} mechanism tests for row mixing (noise, mean row,
-        mixing probability, one random item; 60 runs).
-  \item \textbf{Later:} next basket (Instacart, needs a manual download);
-        forget-only F+R; clone-append attack.
+  \item \textbf{Done:} grids (Beauty, Toys), MUNKEY, references, controls,
+        memory size, rare / history / prefix splits, representation
+        analysis, cold start (Video Games, 2014), SASRec / BERT4Rec, LETTER,
+        RPG, FLASH, ComeIR, LIGER and LIGER + memory (4+4, 6+6), TIGER 6+6,
+        per-level injection (no gain), inference cost, statistics.
+  \item \textbf{Running:} row-mixing mechanism tests (noise, mean row,
+        mixing probability, one random item), FLASH-style alignment of the
+        rows, rare-item reweighting baseline.
+  \item \textbf{Skipped:} NQ320k, clone-append attack, 5\% item hold-out.
 \end{enumerate}
 \end{frame}
 
@@ -736,8 +803,9 @@ BERT4Rec (ours, full-softmax CE) & .0320 & .0199 & .0281 \\
         on rare items; row mixing is the key regularizer; not capacity;
         cheap (half size, int8, no inference cost); helps less as IDs get
         richer (LETTER, RPG); compatible with unlearning.
-  \item \textbf{Honest limits:} tuned SASRec is stronger; no help for
-        unseen items; small on Sports.
+  \item \textbf{Honest limits:} FLASH (long IDs) is stronger and gains
+        nothing; tuned SASRec beats TIGER-style models; no help for unseen
+        items; small on Sports.
   \item \textbf{Deadlines:} co-author OpenReview profiles by Dec 31;
         abstract Jan 14, 2027. Draft in \texttt{paper\_itemmem/overleaf/}.
 \end{itemize}
@@ -762,14 +830,15 @@ BERT4Rec (ours, full-softmax CE) & .0320 & .0199 & .0281 \\
 % ---------------------------------------------------------------------------
 \begin{frame}{Takeaways (2/2)}
 \begin{itemize}\small
-  \item The gain shrinks as IDs get richer: LETTER +4 to 8\%, RPG 0\%.
-  \item Tuned SASRec is stronger; the memory narrows the gap for
-        generative models.
-  \item New (unseen) items: 0 for every SID model; the memory helps
-        seen items only.
+  \item The memory helps coarse-ID models (TIGER, LETTER) and adds to LIGER's
+        text vector; not long-ID models (RPG, FLASH). FLASH is the strongest
+        model here.
+  \item Rows are orthogonal to the codes and carry collaborative signal;
+        they break TIGER's prefix collapse.
+  \item Tuned SASRec beats TIGER-style models; the memory narrows the gap.
+  \item New (unseen) items: 0 for every SID model.
   \item Poisoned data: gains survive F+R and NAU; the spam lives in the
-        backbone; every architecture forgets it; MUNKEY's key deletion
-        removes only 16\%.
+        backbone; MUNKEY's key deletion removes only 16\%.
 \end{itemize}
 \end{frame}
 
