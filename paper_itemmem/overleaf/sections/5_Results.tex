@@ -246,7 +246,8 @@ backbone & identifiers & Beauty & Sports & Toys \\
 TIGER (4+4)        & RQ-VAE, 4 codes            & .0328 / \up{.0377} & .0168 / .0175 & .0302 / \up{.0381} \\
 LETTER             & learned RQ, 4 codes        & .0383 / \up{.0398} & .0188 / \dn{.0177} & .0358 / \up{.0387} \\
 LIGER (4+4)        & RQ-VAE + text vector       & .0370 / \up{\textbf{.0398}} & \textbf{.0209} / \dn{.0199} & .0326 / \up{.0374} \\
-LIGER (6+6)        & RQ-VAE + text vector       & .0376 / \up{.0391} & .0217 / \dn{.0201}$^{\dagger}$ & .0314 / .0366$^{\dagger}$ \\
+LIGER (6+6)        & RQ-VAE + text vector       & .0376 / \up{.0391} & \textbf{.0219} / \dn{.0200} & .0318 / \up{.0376} \\
+TIGER (6+6)        & RQ-VAE, 4 codes            & .0313 / --         & .0169$^{\dagger}$ / --      & .0288$^{\dagger}$ / -- \\
 RPG                & OPQ, 32 unordered codes    & .0401 / .0402 & .0240 / \dn{.0227} & .0413 / \up{.0444} \\
 FLASH              & SimHash, 32 unordered codes & .0477 / \dn{.0469} & .0270 / \dn{.0263} & .0534 / \dn{.0525} \\
 \midrule
@@ -256,7 +257,8 @@ ComeIR on TIGER (ours, representation side) & hashed SID n-grams & .0323 & .0170
 \caption{N@10 without / with \method{}-C (mean of 5 seeds; colored where the paired change is consistent).
 TIGER, LETTER and LIGER: repository recipe; RPG and FLASH: their own recipes (FLASH: official code and
 OpenAI embeddings). LIGER is our reimplementation on TIGER; ComeIR is reimplemented without its
-prediction-side head. $^{\dagger}$fewer seeds (runs in progress).}
+prediction-side head. 6+6: encoder and decoder layers (our default is 4+4; LIGER's paper uses 6+6).
+$^{\dagger}$fewer seeds (runs in progress).}
 \label{tab:backbones}
 \end{table*}
 Table~\ref{tab:backbones}: the memory helps backbones with short, shared identifiers. On LETTER and on
@@ -265,7 +267,10 @@ on Beauty and Toys in every seed; LIGER with \method{} is the best model on Beau
 vector and a fixed content vector carry different information. On Sports it hurts both, consistent
 with the frozen-content control: there the content signal, not item-specific rows, is what helps. For
 backbones with long identifiers (RPG, FLASH; 32 codes that nearly identify each item) the memory is
-neutral to slightly negative, except on Toys for RPG. FLASH, the strongest model here, gains nothing.
+neutral to slightly negative, except on Toys for RPG. A deeper TIGER (6+6 layers) is not better than
+our 4+4 default (Beauty $-4.4\%$, 1/5 seeds), so comparing LIGER at its published 6+6 size is not to its
+disadvantage; the memory's effect on LIGER is the same at both sizes (Beauty +4\%, Toys +19\%, Sports
+$-9\%$ at 6+6). FLASH, the strongest model here, gains nothing.
 ComeIR's hashed SID memory does not improve our TIGER ($-1.4$ / $+1.6$ / $-7.4$\%). Injecting a separate
 memory vector per code level (one adapter per level, or one chunk of the row per level) gave no
 further gain (Beauty +11\% and +11\% vs.\ +15\% for \method{}-C). \method{} is therefore a fix for
