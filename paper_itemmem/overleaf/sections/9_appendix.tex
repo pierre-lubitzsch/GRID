@@ -3,6 +3,7 @@
 \begin{table}[h]
 \centering
 \footnotesize
+\caption{GRID repository recipe (RQ-VAE SIDs, Adam $10^{-3}$, batch 1024), 5 seeds.}
 \begin{tabular}{l cccc cccc cccc}
 \toprule
  & \multicolumn{4}{c}{Beauty} & \multicolumn{4}{c}{Sports} & \multicolumn{4}{c}{Toys} \\
@@ -13,7 +14,6 @@ TIGER       & .0396 & .0268 & .0580 & .0328 & .0204 & .0134 & .0310 & .0168 & .0
 \method{}-C & .0455 & .0319 & .0634 & .0377 & .0214 & .0143 & .0314 & .0175 & .0459 & .0324 & .0637 & .0381 \\
 \bottomrule
 \end{tabular}
-\caption{GRID repository recipe (RQ-VAE SIDs, Adam $10^{-3}$, batch 1024), 5 seeds.}
 \label{tab:es}
 \end{table}
 
@@ -21,6 +21,7 @@ TIGER       & .0396 & .0268 & .0580 & .0328 & .0204 & .0134 & .0310 & .0168 & .0
 \begin{table}[h]
 \centering
 \footnotesize
+\caption{SASRec and BERT4Rec trained by us on the same splits with full-softmax cross-entropy, tuned on Beauty validation (SASRec: hidden 256, dropout 0.2; BERT4Rec: hidden 64, dropout 0.2), mean of 5 seeds.}
 \begin{tabular}{l cccc cccc cccc}
 \toprule
  & \multicolumn{4}{c}{Beauty} & \multicolumn{4}{c}{Sports} & \multicolumn{4}{c}{Toys} \\
@@ -30,8 +31,6 @@ SASRec   & .0524 & .0358 & .0761 & .0435 & .0297 & .0173 & .0463 & .0227 & .0581
 BERT4Rec & .0383 & .0236 & .0645 & .0320 & .0236 & .0149 & .0390 & .0199 & .0346 & .0204 & .0584 & .0281 \\
 \bottomrule
 \end{tabular}
-\caption{SASRec and BERT4Rec trained by us on the same splits with full-softmax cross-entropy, tuned on
-Beauty validation (SASRec: hidden 256, dropout 0.2; BERT4Rec: hidden 64, dropout 0.2), mean of 5 seeds.}
 \label{tab:idrec}
 \end{table}
 

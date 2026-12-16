@@ -1,22 +1,10 @@
 
 \section{Experimental setup}
-\paragraph{Data.} Amazon 2014 Beauty, Sports and Toys, 5-core, leave-one-out
-split~\citep{tiger}. For cold start, Amazon Reviews 2023 Video Games with the official
-absolute-timestamp split~\citep{blair}: 94.8K users, 25.6K items, and 60\% of test targets never
-occur in training~\citep{specgr}.
-\paragraph{Training.} We report two recipes: GRID's paper recipe~\citep{grid} (Adam $5\cdot
-10^{-4}$, batch 256, early stopping on validation NDCG@10 with patience 40, RK-Means SIDs; main
-text) and the GRID repository default (Adam $10^{-3}$, batch 1024, early stopping on validation
-Recall@5, RQ-VAE SIDs; appendix). All methods share the backbone (4+4 T5 layers, $d=128$) and SIDs.
-\paragraph{Evaluation.} Full ranking over the catalogue with beam size 10; Recall and NDCG at 5
-and 10 on the test split, best-validation checkpoint. Five training seeds (2, 3, 5, 7, 11); gains
-are paired per seed, with 95\% bootstrap CIs and two-sided Wilcoxon / paired $t$-tests.
-\paragraph{Baselines.} TIGER; a parameter-matched TIGER (wider FFNs); an unregularized item table
-(\method{} without dropout and mixing, ``ID table''), also with standard dropout on its rows; LETTER
-and RPG as stronger backbones; ComeIR~\citep{comeir} reimplemented on TIGER (no public code; the
-representation side only) and LIGER~\citep{liger} on TIGER; RPG~\citep{rpg} and FLASH~\citep{flash}
-with their own code; and the ID-based
-SASRec and BERT4Rec, both as reported with TIGER and trained by us with full-softmax cross-entropy
-on the same splits (appendix).
-
-
+\paragraph{Data.} Amazon 2014 Beauty, Sports and Toys, 5-core, leave-one-out split~\citep{tiger}.
+For cold start, Amazon Reviews 2023 Video Games with the official absolute-timestamp split~\citep{blair}: 94.8K users, 25.6K items, and 60\% of test targets never occur in training~\citep{specgr}.
+\paragraph{Training.} We report two recipes: GRID's paper recipe~\citep{grid} (Adam $5\cdot 10^{-4}$, batch 256, early stopping on validation NDCG@10 with patience 40, RK-Means SIDs, main text) and the GRID repository default (Adam $10^{-3}$, batch 1024, early stopping on validation Recall@5, RQ-VAE SIDs; appendix).
+All methods share the backbone (4+4 T5 layers, $d=128$) and SIDs.
+\paragraph{Evaluation.} Full ranking over the catalog with beam size 10, Recall and NDCG at 5 and 10 on the test split, best-validation checkpoint.
+Five training seeds (2, 3, 5, 7, 11): gains are paired per seed, with 95\% bootstrap CIs and two-sided Wilcoxon / paired $t$-tests.
+\paragraph{Baselines.} TIGER: a parameter-matched TIGER (wider FFNs), an unregularized item table (\method{} without dropout and mixing, ``ID table''), also with standard dropout on its rows, LETTER and RPG as stronger backbones, ComeIR~\citep{comeir} reimplemented on TIGER (no public code, the representation side only) and LIGER~\citep{liger} on TIGER.
+RPG~\citep{rpg} and FLASH~\citep{flash} with their own code, and the ID-based SASRec and BERT4Rec, both as reported with TIGER and trained by us with full-softmax cross-entropy on the same splits (appendix).

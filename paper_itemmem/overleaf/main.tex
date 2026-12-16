@@ -28,7 +28,8 @@
         Semantic IDs,
         Explicit Item Memory,
         Representation Learning,
-        Long-Tail Learning}
+        Long-Tail Learning,
+        Machine Unlearning}
 
     \vskip 0.3in
 ]
@@ -36,20 +37,14 @@
 \printAffiliationsAndNotice{}
 
 \begin{abstract}
-Generative recommenders describe each item by a short tuple of semantic-ID codes shared with similar
-items; rare items are poorly served, because shared codes are trained mostly by popular items and,
-beyond the first code, most rare items share their prefix with no popular item at all.
-We combine generative recommendation with item representations: a \emph{regularized explicit item
-memory} (\method{}) adds one learned vector per item to the input embeddings of its semantic-ID tokens,
-keeps generative decoding unchanged, and is regularized by replacing rows with a null vector or with a
-mix of other items' rows during training.
-On Amazon Beauty, Sports and Toys, \method{} improves TIGER's NDCG@10 by 11 to 25\% over five seeds,
-by 77 to 110\% on the rarest third of test targets, while popular items stay about as good.
-Spending the same parameters on wider layers or on an unregularized item table does not help; the gain
-shrinks as identifiers become richer (LETTER) and vanishes for long identifiers (RPG).
+Generative recommenders describe each item by a short tuple of semantic ID (SID) codes shared with similar items.
+Predicting rare items is hard, because shared codes are trained mostly by popular items and, beyond the first code, most rare items share their prefix with no popular item at all.
+We combine generative recommendation (GenRec) with item representations: a \emph{regularized explicit item memory} (\method{}) adds one learned vector per item to the input embeddings of its SID tokens, keeps generative decoding unchanged, and is regularized by replacing rows with a ``null'' vector or with a mix of other items' rows during training.
+On Amazon Beauty, Sports and Toys, \method{} improves TIGER's NDCG@10 by 11 to 25\% over five seeds, by 77 to 110\% on the rarest third of test targets, while popular items stay about as good.
+Spending the same parameters on wider layers or on an unregularized item table does not help: the gain shrinks as identifiers become richer (LETTER) and vanishes for long identifiers (RPG).
 \method{} adds no inference cost and can be halved or quantized to int8.
+%., and is compatible with machine unlearning.
 \end{abstract}
-
 
 
 % Main paper (maximum 8 pages)

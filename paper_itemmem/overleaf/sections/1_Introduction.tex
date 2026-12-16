@@ -1,27 +1,20 @@
-% =====================================================================
 \section{Introduction}
-Generative recommendation (GenRec) casts next-item recommendation as sequence generation: each item is
-mapped to a short tuple of discrete tokens, its semantic ID (SID), and an encoder--decoder generates the
-SID of the next item~\citep{tiger}. SIDs are obtained by quantizing a content embedding, typically with a
-residual quantizer~\citep{rqvae}. This gives GenRec its strengths: a small, fixed vocabulary instead of
-one output per item, parameters shared by items with similar content, and generation over the catalogue
-without an item index.
+Generative recommendation (GenRec) frames next-item recommendation as sequence generation: each item is mapped to a short tuple of discrete tokens, its semantic ID (SID), and an encoder-decoder generates the SID of the next item~\citep{tiger}.
+SIDs are obtained by quantizing a content embedding, typically with a residual quantizer like RQ-VAE~\citep{rqvae} or RQ-KMeans~\todo{cite rqkmeans}.
+This gives GenRec its strengths: a small, fixed vocabulary instead of one output per item, parameters shared by items with similar content, and generation over the catalog without an item index.
 
-\paragraph{The problem: rare items.} Sharing has a cost for items with few interactions. An item is
-described \emph{only} by codes it shares with other items, and the embedding of a code is trained by every
-interaction of every item that uses it, so its gradient is dominated by popular items. One might hope
-that popular items at least train the prefixes of rare ones. This holds only at the first level: on
-Amazon Beauty, Sports and Toys, every rare item (bottom third by training frequency) shares its first code
-with a popular item, but only 40 to 48\% share their first two codes with one, and 3.5 to 12\% their first
-three; for 73 to 92\% of rare items, no other item in the training data shares the first three codes at
-all (Section~\ref{sec:prefix}). Beyond the first code, rare items are on their own, and generative models
-recommend them poorly (Table~\ref{tab:buckets}).
+\paragraph{The problem: rare items.} Sharing has a cost for items with few interactions.
+An item is described \emph{only} by codes it shares with other items, and the embedding of a code is trained by every interaction of every item that uses it, so its gradient is dominated by popular items.
+One might hope that popular items at least train the prefixes of rare ones.
+This holds only at the first level: on Amazon Beauty, Sports and Toys, every rare item (bottom third by training frequency) shares its first code with a popular item, but only 40 to 48\% share their first two codes with one, and 3.5 to 12\% their first three.
+For 73 to 92\% of rare items, no other item in the training data shares the first three codes at all (Section~\ref{sec:prefix}).
+Beyond the first code, rare items are on their own, and generative models recommend them poorly (Table~\ref{tab:buckets}).
+The structure of SIDs should help with the cold start problem, but with the cold start problem of users.
+The cold start problem for items is addressed a bit by the SIDs that are meaningful embeddings, but with rare items the recommender has not seen them enough times to also predict these SIDs.
 
-\paragraph{Why item embeddings help.} Representation-based recommenders take the opposite approach: each
-item has its own vector. Such a vector is updated only by the item's own interactions, so it is not
-distorted by the signals of popular items, and it gives a rare item a degree of freedom that shared codes
-cannot. Its weaknesses are the converse of GenRec's strengths (Table~\ref{tab:procon}): an output layer or
-index over all items, and rare items' vectors are updated so rarely that they overfit.
+\paragraph{Why item embeddings help.} Representation-based recommenders take the opposite approach: each item has its own vector.
+Such a vector is updated only by the item's own interactions, so it is not distorted by the signals of popular items, and it gives a rare item a degree of freedom that shared codes cannot.
+Its weaknesses are the converse of GenRec's strengths (Table~\ref{tab:procon}): an output layer or index over all items, and rare items' vectors are updated so rarely that they overfit.
 
 \begin{table}[t]
 \centering
@@ -31,12 +24,12 @@ index over all items, and rare items' vectors are updated so rarely that they ov
 \toprule
  & GenRec with SIDs & item representations \\
 \midrule
-pro    & small fixed vocabulary; sharing across similar items; generation without an item index
-       & item-specific capacity; not distorted by other items \\
+pro    & small fixed vocabulary, sharing across similar items, generation without an item index
+       & item-specific capacity, not distorted by other items \\
 contra & items only described by shared codes, trained mostly by popular items
-       & output over all items; rare items' vectors rarely updated and overfit \\
+       & output over all items, rare items' vectors rarely updated and overfit \\
 \midrule
-\method{} & \multicolumn{2}{p{0.78\columnwidth}}{keeps SIDs and generative decoding; adds one
+\method{} & \multicolumn{2}{p{0.78\columnwidth}}{keeps SIDs and generative decoding, adds one
        regularized vector per item on the \emph{input side only}} \\
 \bottomrule
 \end{tabular}
@@ -45,32 +38,67 @@ takes from each.}
 \label{tab:procon}
 \end{table}
 
-\paragraph{Our approach.} We combine both: a regularized explicit item memory (\method{}) adds one
-learned vector per item to the input embeddings of the item's SID tokens and leaves everything else in
-TIGER unchanged. It is not a two-tower model: there is no item tower and no scoring over all items, and
-decoding stays generative over SIDs; the memory is small (it can be halved and stored in int8) and adds
-no inference cost. Because rare items' vectors are updated so rarely, the memory is regularized: with
-some probability, a row is replaced during training by a null vector or by a mix of other items' rows,
-so the model learns to use the row as a hint on top of the codes rather than to rely on it.
+\paragraph{Our approach.} We combine both: a regularized explicit item memory (\method{}) adds one learned vector per item to the input embeddings of the item's SID tokens and leaves everything else in TIGER unchanged.
+It is not a two-tower model: there is no item tower and no scoring over all items, and
+decoding stays generative over SIDs.
+The memory is small (it can be halved and stored in int8) and adds no inference cost.
+Because rare items' vectors are updated so rarely, the memory is regularized: with
+some probability, a row is replaced during training by a null vector or by a mix of other items' rows, so the model learns to use the row as a hint on top of the codes rather than to rely on it.
 
 \paragraph{Contributions.}
-\begin{itemize}[leftmargin=*]
-\item \textbf{Rare items improve, popular items do not suffer.} \method{} improves TIGER's NDCG@10 by
-11 to 25\% on Amazon Beauty, Sports and Toys under two training recipes (Table~\ref{tab:main}): +77 to
-110\% on the rarest third of test targets, $-4$ to $+10$\% on the most popular third
-(Table~\ref{tab:buckets}). The gain follows the rarity of the target, not of the user's history
-(Table~\ref{tab:histtarget}).
-\item \textbf{Regularization is what makes it work.} The same table without regularization does not
-help, and neither do the same parameters spent on wider layers (Table~\ref{tab:capacity}). Row mixing is
-the key regularizer; mixing with random items works as well as with content neighbours, so it acts as a
-regularizer, not as content sharing.
-\item \textbf{When it helps.} The memory helps backbones with short, shared identifiers (TIGER,
-LETTER) and adds to LIGER's fixed text vector, but not backbones whose 32-code identifiers nearly
-identify each item (RPG, FLASH), nor datasets where content is what matters (Sports;
-Table~\ref{tab:backbones}).
-\item \textbf{What the memory learns.} The rows are orthogonal to the codes, encode collaborative
-rather than content signal, and separate items that share a code prefix, which are nearly
-indistinguishable in TIGER's input (Section~\ref{sec:repr}).
-\item \textbf{It is cheap:} no inference cost, and half the memory or int8 rows keep the gain
-(Table~\ref{tab:size}).
+\begin{itemize}
+\item \textbf{Rare items improve, popular items do not suffer.} \method{} improves TIGER's NDCG@10 by 11 to 25\% on Amazon Beauty, Sports and Toys under two training recipes (Table~\ref{tab:main}): +77 to 110\% on the rarest third of test targets, $-4$ to $+10$\% on the most popular third (Table~\ref{tab:buckets}).
+The gain follows the rarity of the target, not of the user's history (Table~\ref{tab:histtarget}).
+\item \textbf{Regularization is what makes it work.} The same table without regularization does not help, and neither do the same parameters spent on wider layers (Table~\ref{tab:capacity}).
+Row mixing is the key regularizer: mixing with random items works as well as with content neighbors, so it acts as a regularizer, not as content sharing.
+\item \textbf{When it helps.} The memory helps backbones with short, shared identifiers (TIGER, LETTER) and adds to LIGER's fixed text vector, but not backbones whose 32-code identifiers nearly identify each item (RPG, FLASH), nor datasets where content is what matters (Sports, Table~\ref{tab:backbones}).
+\item \textbf{What the memory learns.} The rows are orthogonal to the codes, encode collaborative rather than content signal, and separate items that share a code prefix, which are nearly indistinguishable in TIGER's input (Section~\ref{sec:repr}).
+\item \textbf{It is cheap and compatible with unlearning:} no inference cost, half the memory or int8 rows keep the gain (Table~\ref{tab:size}), and standard unlearning removes injected data while the gain survives (Section~\ref{sec:unlearning}).
 \end{itemize}
+
+
+
+
+% prev introduction below: 
+
+% % =====================================================================
+% \section{Introduction}
+% Generative retrieval turns recommendation into sequence generation: each item is mapped to a short
+% tuple of discrete tokens, a semantic ID (SID), and an encoder--decoder generates the SID of the next
+% item~\citep{tiger}. SIDs are obtained by quantizing a content embedding, typically with a residual
+% quantizer~\citep{rqvae}; this shares parameters across items with similar content, keeps the
+% vocabulary small and lets the model generalize to items with few interactions. The price is that
+% an item is represented \emph{only} through codes it shares with other items. For a popular item the
+% sequence context disambiguates it; for a rare item the shared codes are dominated by the popular
+% items that use them.
+
+% Item-ID embeddings, the classical alternative, give every item its own parameters but overfit
+% rare items and were precisely what SIDs were meant to replace. Recent work therefore mixes both:
+% ComeIR rebuilds SID-token embeddings from a hashed conditional memory~\citep{comeir}, LIGER adds
+% dense retrieval to generative retrieval~\citep{liger}, and LETTER and RPG learn better or longer
+% identifiers~\citep{letter,rpg}.
+
+% We study the simplest hybrid: one learned vector per item, added to the input embeddings of the
+% item's SID tokens, and ask what makes it work. Our findings:
+
+
+% \begin{itemize}[leftmargin=*]
+% \item \textbf{A per-item memory helps, if it is regularized.} With pathway dropout to a learned
+% null token and, above all, mixing of each row with other items' rows during training, it improves
+% TIGER on all three Amazon datasets under two training recipes (Table~\ref{tab:main}). Without the
+% regularizers the same table does not help, and neither does spending its parameters on wider
+% feed-forward layers (Table~\ref{tab:capacity}). Mixing with \emph{random} items works as well as
+% mixing with content neighbors, so the mixing acts as a regularizer, not as content sharing.
+% \item \textbf{The gain comes from rare items} (Table~\ref{tab:buckets}): +77 to 110\% NDCG@10 on the
+% rarest third of test targets, +2 to 10\% on the most popular third. It depends on the rarity of the
+% target, not of the history (Table~\ref{tab:histtarget}).
+% \item \textbf{It is cheap:} 7.6\% more parameters, no extra training time without the consistency
+% loss, and half of the memory or an int8 copy keeps the gain (Table~\ref{tab:size}).
+% \item \textbf{It complements coarse identifiers:} the gain shrinks as identifiers get richer
+% (TIGER $>$ LETTER $>$ RPG), which also says when not to use it (Table~\ref{tab:backbones}).
+% \item \textbf{It closes part of the gap to ID-based models:} a tuned SASRec trained with
+% full-softmax cross-entropy remains stronger on these datasets, and \method{} narrows the gap for
+% generative recommenders (Table~\ref{tab:main}).
+% \item \textbf{It is compatible with unlearning} (Section~\ref{sec:unlearning}).
+% \end{itemize}
+

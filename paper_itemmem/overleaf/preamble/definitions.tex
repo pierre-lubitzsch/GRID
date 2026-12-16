@@ -1,5 +1,16 @@
 
-\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
 \newcommand{\method}{RIM}
 \newcommand{\up}[1]{\textcolor{green!45!black}{#1}}
 \newcommand{\dn}[1]{\textcolor{red!70!black}{#1}}
+
+\newif\ifshowcomments
+\showcommentstrue   % show comments
+% \showcommentsfalse % hide comments
+
+\ifshowcomments
+    \newcommand{\todo}[1]{\textcolor{purple}{TODO: #1}}
+    \newcommand{\pierre}[1]{\textcolor{teal}{[Pierre: #1]}}
+\else
+    \newcommand{\todo}[1]{}
+    \newcommand{\pierre}[1]{}
+\fi

@@ -1,41 +1,31 @@
 
 \section{Method}
 \label{sec:method}
-\paragraph{Backbone.} An item $i$ has a SID $(c_{i,1},\dots,c_{i,L})$ ($L=4$ in TIGER: three
-residual-quantization levels and a de-duplication digit). A user history $i_1,\dots,i_n$ is
-flattened into $nL$ tokens with embeddings $e_{c}$; a T5 encoder--decoder generates the next item's
-SID with beam search, trained with cross-entropy per position.
+\paragraph{Backbone.} An item $i$ has a SID $(c_{i,1},\dots,c_{i,L})$ ($L=4$ in TIGER: three residual-quantization levels and a de-duplication digit).
+A user history $i_1,\dots,i_n$ is flattened into $nL$ tokens with embeddings $e_{c}$: a T5 encoder--decoder generates the next item's SID with beam search, trained with cross-entropy per position.
 
-\paragraph{Per-item memory.} \method{} keeps a table $V\in\mathbb{R}^{N\times r}$, one row per
-item, and a learned adapter $A:\mathbb{R}^r\to\mathbb{R}^d$. The input embedding of every SID token
-of history item $i$ becomes $e_{c_{i,l}} + A(v_i)$. Only the input side uses the memory; the
-target's SID is generated as before.
+\paragraph{Per-item memory.} \method{} keeps a table $V\in\mathbb{R}^{N\times r}$, one row per item, and a learned adapter $A:\mathbb{R}^r\to\mathbb{R}^d$.
+The input embedding of every SID token of history item $i$ becomes $e_{c_{i,l}} + A(v_i)$.
+Only the input side uses the memory, the target's SID is generated as before.
 
 \paragraph{Regularizers.} During training, independently for each history item,
 \begin{itemize}
-\item with probability $p_{\mathrm{drop}}=0.1$ the entry is replaced by a learned null vector
-$v_\varnothing$ (\emph{pathway dropout}), so the backbone must also work without the memory;
-\item with probability $p_{\mathrm{nbr}}=0.2$ it is replaced by a weighted mix of the
-(detached) rows of a random number $k\in\{1,\dots,4\}$ of other items (\emph{row mixing}), with
-weights $\mathrm{softmax}(s/\tau)$. By
-default these are the item's nearest content neighbours ($s$: cosine similarity of the frozen content
-embeddings, $\tau=0.1$). Items drawn uniformly at random from the catalogue work equally well
-(Section~\ref{sec:capacity}), so row mixing acts as a regularizer that keeps the backbone from
-relying on any single row, not as a way for rare items to borrow from similar ones.
+    \item with probability $p_{\mathrm{drop}}=0.1$ the entry is replaced by a learned null vector $v_\varnothing$ (\emph{pathway dropout}), so the backbone must also work without the memory,
+    \item with probability $p_{\mathrm{nbr}}=0.2$ it is replaced by a weighted mix of the (detached) rows of a random number $k\in\{1,\dots,4\}$ of other items (\emph{row mixing}), with weights $\mathrm{softmax}(s/\tau)$.
+    By default these are the item's nearest content neighbors ($s$: cosine similarity of the frozen content embeddings, $\tau=0.1$).
+    Items drawn uniformly at random from the catalog work equally well (Section~\ref{sec:capacity}), so row mixing acts as a regularizer that keeps the backbone from relying on any single row, not as a way for rare items to borrow from similar ones.
 \end{itemize}
 \paragraph{Consistency (optional).} The consistency loss
 \begin{equation*}
-\lambda\,\mathrm{KL}\big(\mathrm{sg}(p_{\mathrm{own}})\,\|\,p_{\mathrm{nbr}}\big),\qquad \lambda=0.1,
+    \lambda \mathrm{KL} \left(\mathrm{sg}(p_{\mathrm{own}}) \| p_{\mathrm{nbr}}\right),\qquad \lambda=0.1,
 \end{equation*}
-trains
-the backbone to predict the same next item when every entry is replaced by its neighbour mix. It
-needs a second forward pass. We call the model with it \method{}-C.
-\paragraph{Items without a trained row.} At evaluation, an item that never occurred in training can
-use the mix of its nearest seen items' rows instead of its untrained row. The 2014 datasets have
-almost no such history items, and we do not use it there; on Video Games 2023 it has no measurable
-effect (Section~\ref{sec:coldstart}).
-\paragraph{Cost.} With $r=d=128$ the memory adds $N\cdot r + r\cdot d$ parameters (1.57M on
-Beauty, +7.6\% over TIGER's 19.2M); the rows can be stored in int8 and halved in size
-(Section~\ref{sec:size}). Training time is unchanged without consistency (6.5 vs.\ 6.7 GPU-hours for
-4000 steps) and +20--25\% with it. Inference time is unchanged: the full Beauty test evaluation takes
-262--274\,s for TIGER, \method{}-C and \method{}-C with int8 rows on the same GPU.
+trains the backbone to predict the same next item when every entry is replaced by its neighbor mix.
+It needs a second forward pass.
+We call the model with it \method{}-C.
+\paragraph{Items without a trained row.} At evaluation, an item that never occurred in training can use the mix of its nearest seen items' rows instead of its untrained row.
+The 2014 datasets have almost no such history items, and we do not use it there.
+On Video Games 2023 it has no measurable effect (Section~\ref{sec:coldstart}).
+\paragraph{Cost.} With $r=d=128$ the memory adds $N\cdot r + r\cdot d$ parameters (1.57M on Beauty, +7.6\% over TIGER's 19.2M).
+The rows can be stored in int8 and halved in size (Section~\ref{sec:size}).
+Training time is unchanged without consistency (6.5 vs.\ 6.7 GPU-hours for 4000 steps) and +20--25\% with it.
+Inference time is unchanged: the full Beauty test evaluation takes 262--274\,s for TIGER, \method{}-C and \method{}-C with int8 rows on the same GPU.
