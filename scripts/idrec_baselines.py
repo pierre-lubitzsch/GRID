@@ -28,21 +28,29 @@ import torch.nn.functional as F
 N_ITEMS = {"beauty": 12101, "sports": 18357, "toys": 11924}
 
 
+def n_items(ds: str) -> int:
+    if ds in N_ITEMS:
+        return N_ITEMS[ds]
+    with open(f"src/data/amazon_data/{ds}/item_id_map.json") as f:
+        return len(json.load(f))
+
+
 def read_split(ds: str, split: str):
+    """List of sequences (one per record; a user can have several records, e.g. Video Games)."""
     import tensorflow as tf  # only for reading the tfrecords
     d = f"src/data/amazon_data/{ds}/{split}"
-    out = {}
+    out = []
     for f in sorted(os.listdir(d)):
         if not f.endswith(".tfrecord.gz"):
             continue
         for r in tf.data.TFRecordDataset(os.path.join(d, f), compression_type="GZIP"):
             ft = tf.train.Example.FromString(r.numpy()).features.feature
-            out[int(ft["user_id"].int64_list.value[0])] = list(ft["sequence_data"].int64_list.value)
+            out.append(list(ft["sequence_data"].int64_list.value))
     return out
 
 
 def load(ds: str):
-    cache = f"logs/idrec_cache/{ds}.pt"
+    cache = f"logs/idrec_cache/{ds}_v2.pt"
     if os.path.exists(cache):
         return torch.load(cache, weights_only=False)
     data = {s: read_split(ds, s) for s in ("training", "evaluation", "testing")}
@@ -120,7 +128,7 @@ def evaluate(model, recs, n, L, bert, device, bs=512):
 
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--ds", required=True, choices=sorted(N_ITEMS))
+    p.add_argument("--ds", required=True, help="beauty | sports | toys | videogames23")
     p.add_argument("--model", required=True, choices=("sasrec", "bert4rec"))
     p.add_argument("--seed", type=int, default=2)
     p.add_argument("--hidden", type=int, default=64)
@@ -135,14 +143,16 @@ def main() -> int:
     p.add_argument("--patience", type=int, default=20)
     p.add_argument("--mask_prob", type=float, default=0.6, help="BERT4Rec cloze ratio (paper: 0.6 on Beauty)")
     p.add_argument("--out", default="logs/idrec")
+    p.add_argument("--buckets", action="store_true",
+                   help="also score test on every src/data/amazon_data/<ds>_popb*/testing split")
     a = p.parse_args()
     random.seed(a.seed); np.random.seed(a.seed); torch.manual_seed(a.seed)
     dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    n, L, bert = N_ITEMS[a.ds], a.max_len, a.model == "bert4rec"
+    n, L, bert = n_items(a.ds), a.max_len, a.model == "bert4rec"
     data = load(a.ds)
-    train = [s for s in data["training"].values() if len(s) >= 2]
-    val = list(data["evaluation"].values())
-    test = list(data["testing"].values())
+    train = [s for s in data["training"] if len(s) >= 2]
+    val = list(data["evaluation"])
+    test = list(data["testing"])
     model = Encoder(n, a.hidden, a.layers, a.heads, a.dropout, L, causal=not bert).to(dev)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=a.wd)
     best, best_state, bad, ep_best = -1.0, None, 0, 0
@@ -187,6 +197,13 @@ def main() -> int:
            "layers": a.layers, "heads": a.heads, "lr": a.lr, "wd": a.wd, "mask_prob": a.mask_prob,
            "best_epoch": ep_best, "epochs_run": ep + 1, "minutes": (time.time() - t0) / 60,
            "val": evaluate(model, val, n, L, bert, dev), "test": evaluate(model, test, n, L, bert, dev)}
+    if a.buckets:
+        root = "src/data/amazon_data"
+        res["buckets"] = {}
+        for b in sorted(os.listdir(root)):
+            if b.startswith(a.ds + "_popb") and os.path.isdir(f"{root}/{b}/testing"):
+                recs = read_split(b, "testing")
+                res["buckets"][b[len(a.ds) + 5:]] = dict(evaluate(model, recs, n, L, bert, dev), n=len(recs))
     os.makedirs(a.out, exist_ok=True)
     fn = f"{a.out}/{a.model}_{a.ds}_h{a.hidden}_d{a.dropout}_s{a.seed}.json"
     json.dump(res, open(fn, "w"), indent=1)
