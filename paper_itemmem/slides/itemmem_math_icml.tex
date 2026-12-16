@@ -19,7 +19,7 @@
 
 \title{Beyond Semantic IDs}
 \subtitle{Regularized explicit item memory: the method, why it works, and the case for ICML 2027}
-\date{December 15, 2026}
+\date{December 16, 2026}
 
 \begin{document}
 
@@ -335,29 +335,10 @@ FLASH (long IDs, NeurIPS'26)   & .0477 & .0270 & .0534 \\
 \raggedright
 \begin{itemize}\footnotesize
   \item Pooled over 3 datasets $\times$ 5 seeds: +18.8\% [14.0, 23.2],
-        14/15, Wilcoxon $p=1.2\cdot10^{-4}$. Same on poisoned data (15 cells
-        each on Beauty and Toys, $p\le10^{-4}$).
+        14/15, Wilcoxon $p=1.2\cdot10^{-4}$.
   \item Better than the SASRec reported with TIGER (NDCG); a SASRec we tuned
         with full-softmax CE stays ahead; the memory narrows that gap
         (Beauty 23 $\rightarrow$ 7\%, Toys 36 $\rightarrow$ 19\%).
-\end{itemize}
-\end{frame}
-
-% ---------------------------------------------------------------------------
-\begin{frame}{Compatibility with unlearning (one section of the paper)}
-\small
-Poisoned data (1\% fake users, 15 cells per dataset); forget with F+R or NAU.
-\begin{itemize}
-  \item The gain survives: Beauty +15 to 21\%, Toys +27 to 32\% after
-        unlearning; spam hit rate $\le$ .0002; utility matches retrained
-        models.
-  \item \textbf{Decomposition by the memory-off probe:} write the score as
-        $s(h)=s_{\text{backbone}}(h)+\Delta_V(h)$. Switching $V$ off
-        \emph{triples} the spam before unlearning and leaves it at zero
-        after: the injected behavior lives in the backbone, and unlearning
-        removes it there; the rows do not hide it.
-  \item Per-user exemplar memory (MUNKEY) with key deletion removes only 16\%
-        of the spam at $-20\%$ utility.
 \end{itemize}
 \end{frame}
 

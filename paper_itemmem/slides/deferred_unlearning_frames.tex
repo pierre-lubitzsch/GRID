@@ -1,0 +1,236 @@
+% Unlearning / poisoned-data frames removed from the decks on 2026-12-16 (deferred).
+% From itemmem_clean_results.tex, then itemmem_math_icml.tex. Paste back before \end{document}.
+
+\begin{frame}{Poisoned data: the architecture ladder}
+\small
+\begin{tabular}{@{}l p{0.74\linewidth}@{}}
+\toprule
+\textbf{+ score}       & output-side item score $\langle h, W_{\text{out}} v_i\rangle$
+                         from the same memory, trained with a sampled softmax,
+                         used to rerank the beam. \\
+\textbf{+ consistency} & the KL consistency loss of imc. \\
+\textbf{score only}    & plain + the score head, no input memory (control:
+                         is the gain just a reranker?). \\
+\midrule
+\textbf{setup}         & Beauty with 1\% bandwagon spam on one target item;
+                         3 target strata (unpopular, mid, popular) $\times$ 5
+                         data seeds = 15 cells; 4000 training steps. \\
+\textbf{unlearning}    & full deletion of the fake users with F+R or NAU. \\
+\textbf{SH@10}         & share of test users whose top 10 contains the spam
+                         target. Lower is better. \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Poisoned data: before and after unlearning}
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+                         & \multicolumn{2}{c}{before} & \multicolumn{2}{c}{after, N@10} \\
+architecture             & N@10 & SH@10 & F+R & NAU \\
+\midrule
+TIGER                    & .0313 & .0112 & .0319 & .0319 \\
++ item memory            & .0360 & .0097 & .0366 & .0365 \\
++ memory + score         & .0375 & .0121 & .0380 & .0380 \\
++ memory + score + cons. & \textbf{.0379} & .0132 & \textbf{.0380} & \textbf{.0382} \\
+\midrule
++ memory + cons.         & .0358 & .0131 & .0365 & .0365 \\
+score only (control)     & .0337 & .0133 & .0339 & .0340 \\
+\bottomrule
+\end{tabular}
+
+\bigskip
+\footnotesize Mean over all 15 cells. SH@10 after unlearning: .0000 to .0001
+for every architecture.
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Poisoned data: gain vs.\ TIGER}
+\centering
+\begin{tabular}{lccc}
+\toprule
+gain in \%               & before & after F+R & after NAU \\
+\midrule
++ item memory          & \up{+15.2} & \up{+14.9} & \up{+14.9} \\
++ memory + score         & \up{+19.9} & \up{+19.2} & \up{+19.4} \\
++ memory + score + cons. & \up{+21.4} & \up{+19.4} & \up{+20.1} \\
+score only (control)     & \up{+7.9}  & \up{+6.2}  & \up{+6.8} \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\small
+  \item The memory gives most of the gain; the score head adds about 4
+        points on top of it (+15 $\rightarrow$ +20\%);
+        consistency adds nothing measurable (within seed noise).
+  \item The score alone is a weak reranker (+8\%, one cell below TIGER).
+  \item The gains survive both unlearning methods almost unchanged.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Poisoned data: memory off at inference (N@10)}
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+                         & \multicolumn{2}{c}{before} & \multicolumn{2}{c}{after F+R} \\
+memory                   & on & off & on & off \\
+\midrule
++ item memory            & .0360 & .0253 & .0366 & .0260 \\
++ memory + cons.         & .0358 & \textbf{.0265} & .0365 & \textbf{.0272} \\
+\midrule
++ memory + score         & .0375 & .0255 & .0380 & .0259 \\
++ memory + score + cons. & .0379 & \textbf{.0270} & .0380 & \textbf{.0271} \\
+\midrule
+score only (score off)   & .0337 & .0328 & .0339 & .0331 \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item Memory contribution: 26 to 32\% of N@10, unchanged by unlearning.
+        Switching the score head off costs about 3\% and never changes SH.
+  \item \textbf{Consistency keeps 5 to 6\% more N@10 with memory off}
+        (higher in 10/15 cells without score, 13/15 with score), although
+        it does not change accuracy with memory on.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Poisoned data: memory off at inference (SH@10)}
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+                         & \multicolumn{2}{c}{before} & \multicolumn{2}{c}{after F+R} \\
+memory                   & on & off & on & off \\
+\midrule
++ item memory            & .0097 & \dn{.0343} & .0001 & .0002 \\
++ memory + cons.         & .0131 & \dn{.0365} & .0001 & .0003 \\
++ memory + score         & .0121 & \dn{.0377} & .0001 & .0004 \\
++ memory + score + cons. & .0132 & \dn{.0345} & .0001 & .0003 \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item \textbf{Memory off roughly triples SH before unlearning:} the spam
+        is in the backbone, and the memory holds it back.
+  \item \textbf{After unlearning SH stays near 0 with memory off} (F+R and
+        NAU): the spam is removed from the backbone, not hidden behind the
+        memory.
+  \item All 15 cells per row.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Statistics: poisoned data (before unlearning)}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+comparison & gain (\%) [95\% CI] & wins & $p$ \\
+\midrule
++ item memory vs TIGER          & \up{+15.2} [12.5, 17.7] & 15/15 & $6\cdot10^{-5}$ \\
++ mem. + score + cons. vs TIGER & \up{+21.4} [18.0, 24.8] & 15/15 & $6\cdot10^{-5}$ \\
+score only vs TIGER             & \up{+7.9} [5.1, 10.5]   & 14/15 & $3\cdot10^{-4}$ \\
+score on top of memory          & \up{+4.1} [2.9, 5.4]    & 15/15 & $6\cdot10^{-5}$ \\
+cons.\ (imc vs im)              & $-0.4$ [$-2.2$, 1.4]    & 6/15  & 0.60 \\
+cons.\ (imc vs im), mem.\ off   & \up{+5.2} [1.1, 9.9]    & 10/15 & 0.048 \\
+cons.\ (imsc vs ims), mem.\ off & \up{+6.2} [3.4, 9.0]    & 13/15 & 0.002 \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item 15 paired cells (3 strata $\times$ 5 data seeds). Gain = mean
+        relative N@10 gain; CI from 10k bootstrap resamples of the cells;
+        $p$ = two-sided Wilcoxon signed-rank ($6\cdot10^{-5}$ is the
+        smallest possible with 15 pairs). Paired $t$-tests agree.
+  \item Same picture after F+R and NAU: every gain vs TIGER has
+        $p\le6\cdot10^{-4}$; consistency with memory off $p\le0.05$.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Second dataset: poisoned Toys (15 cells)}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lccc}
+\toprule
+N@10 (gain vs.\ TIGER) & before & after F+R & after NAU \\
+\midrule
+TIGER                          & .0294            & .0296            & .0295 \\
++ item memory                  & .0374 \up{+27\%} & .0378 \up{+28\%} & .0378 \up{+28\%} \\
++ memory + consistency         & .0377 \up{+28\%} & .0378 \up{+28\%} & .0378 \up{+28\%} \\
++ memory + score               & .0388 \up{+32\%} & .0390 \up{+32\%} & .0390 \up{+32\%} \\
++ memory + score + cons.       & .0389 \up{+32\%} & .0390 \up{+32\%} & .0390 \up{+32\%} \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item Better than TIGER in 15/15 cells for every variant ($p \le
+        10^{-4}$); 1.5 to 1.8$\times$ the Beauty gain. The score head adds 3\%.
+  \item Memory off: N@10 drops 37 to 41\%; SH rises 3 to 4$\times$ before
+        unlearning and is $\le$ .0001 after. Consistency keeps 6\% more
+        N@10 with the memory off ($p \le 0.006$), as on Beauty.
+  \item Retrained references: TIGER .0296, im .0378, imsc .0386. The
+        unlearned models match them. The attack is weaker on Toys (TIGER
+        SH@10 .0014 before unlearning).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Baseline: MUNKEY on the Beauty grid (15 cells)}
+\centering
+\footnotesize
+\begin{tabular}{lcc}
+\toprule
+mean over 15 cells             & N@10  & SH@10 \\
+\midrule
+TIGER, before / after F+R      & .0313 / .0319 & .0112 / .0001 \\
++ item memory, before / after F+R & .0360 / .0366 & .0097 / .0001 \\
+\midrule
+MUNKEY, before                 & .0249 & .0205 \\
+MUNKEY, key deletion only      & .0249 & .0173 \\
+MUNKEY, key deletion + F+R     & .0252 & .0005 \\
+MUNKEY, F+R / NAU              & .0252 / .0250 & .0007 / .0003 \\
+\midrule
+retrained TIGER / item memory  & .0305 / .0368 & .0011 / .0012 \\
+\bottomrule
+\end{tabular}
+
+\medskip
+\begin{itemize}\footnotesize
+  \item MUNKEY (per-user exemplar memory, setting picked on validation)
+        costs 20\% N@10 vs.\ TIGER (worst cell $-28$\%) and is hit harder
+        by the attack.
+  \item \textbf{Its zero-shot key deletion removes only 16\% of the spam}
+        (3 to 32\% per cell); only full unlearning removes it.
+  \item After F+R, TIGER and the item memory match their retrained models.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Compatibility with unlearning (one section of the paper)}
+\small
+Poisoned data (1\% fake users, 15 cells per dataset); forget with F+R or NAU.
+\begin{itemize}
+  \item The gain survives: Beauty +15 to 21\%, Toys +27 to 32\% after
+        unlearning; spam hit rate $\le$ .0002; utility matches retrained
+        models.
+  \item \textbf{Decomposition by the memory-off probe:} write the score as
+        $s(h)=s_{\text{backbone}}(h)+\Delta_V(h)$. Switching $V$ off
+        \emph{triples} the spam before unlearning and leaves it at zero
+        after: the injected behavior lives in the backbone, and unlearning
+        removes it there; the rows do not hide it.
+  \item Per-user exemplar memory (MUNKEY) with key deletion removes only 16\%
+        of the spam at $-20\%$ utility.
+\end{itemize}
+\end{frame}

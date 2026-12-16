@@ -72,6 +72,12 @@ Best model on Beauty: LIGER + memory. Toys: TIGER + memory alone (.0381) still s
   p=.1 +10.2%, p=.4 +13.8%, p=.6 +9.7%, Gaussian noise of matched scale +8.0%, mean row +9.1%.
   Early reading: real (random) item rows beat noise and the mean row; p around .2-.4 is best.
 
+## Scope change 2026-12-16
+Unlearning is deferred (user decision): removed from the paper (section, abstract, intro, limitations, conclusion,
+impact statement) and the decks (frames kept in slides/deferred_unlearning_frames.tex). No unlearning jobs were
+queued, so nothing was cancelled. The poisoned-grid / MUNKEY / F+R / NAU results stay in the earlier rows above.
+SASRec / BERT4Rec rerun on CPU with scoring on all bucket and cold-start splits (logs/idrec_buckets_submit_20261216.tsv).
+
 Positioning note: FLASH (.0477 Beauty) is stronger than TIGER + RIM (.0404) and tuned SASRec (.0435);
 the memory helps coarse-ID models (TIGER, LETTER), not long-ID models (RPG, FLASH).
 
