@@ -78,6 +78,18 @@ impact statement) and the decks (frames kept in slides/deferred_unlearning_frame
 queued, so nothing was cancelled. The poisoned-grid / MUNKEY / F+R / NAU results stay in the earlier rows above.
 SASRec / BERT4Rec rerun on CPU with scoring on all bucket and cold-start splits (logs/idrec_buckets_submit_20261216.tsv).
 
+## SASRec / BERT4Rec on the same splits (2026-12-16), N@10, 5 seeds, repository-recipe TIGER
+| | Beauty rare / mid / pop | Sports rare / mid / pop | Toys rare / mid / pop |
+|---|---|---|---|
+| TIGER | .0051 / .0176 / .0755 | .0018 / .0053 / .0434 | .0116 / .0294 / .0497 |
+| TIGER + RIM-C | .0105 / .0253 / .0773 | .0034 / .0074 / .0418 | .0202 / .0397 / .0544 |
+| SASRec (CE, tuned) | .0174 / .0328 / .0803 | .0059 / .0136 / .0485 | .0338 / .0480 / .0601 |
+| BERT4Rec (CE, tuned) | .0057 / .0158 / .0745 | .0020 / .0072 / .0504 | .0126 / .0250 / .0465 |
+TIGER is ~3x below SASRec on rare targets but close on popular ones: the rare-item gap is GenRec's weakness.
+RIM closes ~40% of the rare-target gap to SASRec (Beauty 44%, Sports 39%, Toys 39%) and beats BERT4Rec on rare items.
+Video Games (all / seen target / new users / returning): TIGER .0054/.0136/.0156/.0122, RIM-C .0064/.0160/.0181/.0146,
+SASRec .0105/.0264/.0301/.0239, BERT4Rec .0095/.0239/.0251/.0230; unseen targets 0 for every model.
+
 Positioning note: FLASH (.0477 Beauty) is stronger than TIGER + RIM (.0404) and tuned SASRec (.0435);
 the memory helps coarse-ID models (TIGER, LETTER), not long-ID models (RPG, FLASH).
 
