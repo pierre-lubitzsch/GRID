@@ -38,9 +38,11 @@ contra & items only described by shared codes, trained mostly by popular items
 \end{table}
 
 \paragraph{Our approach.} We combine both: a regularized explicit item memory (\method{}) adds one learned vector per item to the input embeddings of the item's SID tokens and leaves everything else in TIGER unchanged.
-It is not a two-tower model: there is no item tower and no scoring over all items, and decoding stays generative over SIDs.
+It is not a two-tower model: there is no item tower and no scoring over all items, and
+decoding stays generative over SIDs.
 The memory is small (it can be halved and stored in int8) and adds no inference cost.
-Because rare items' vectors are updated so rarely, the memory is regularized: with some probability, a row is replaced during training by a null vector or by a mix of other items' rows, so the model learns to use the row as a hint on top of the codes rather than to rely on it.
+Because rare items' vectors are updated so rarely, the memory is regularized: with
+some probability, a row is replaced during training by a null vector or by a mix of other items' rows, so the model learns to use the row as a hint on top of the codes rather than to rely on it.
 
 \paragraph{Contributions.}
 \begin{itemize}
@@ -50,8 +52,8 @@ The gain follows the rarity of the target, not of the user's history (Table~\ref
 Row mixing is the key regularizer: mixing with random items works as well as with content neighbors, so it acts as a regularizer, not as content sharing.
 \item \textbf{When it helps.} The memory helps backbones with short, shared identifiers (TIGER, LETTER) and adds to LIGER's fixed text vector, but not backbones whose 32-code identifiers nearly identify each item (RPG, FLASH), nor datasets where content is what matters (Sports, Table~\ref{tab:backbones}).
 \item \textbf{What the memory learns.} The rows are orthogonal to the codes, encode collaborative rather than content signal, and separate items that share a code prefix, which are nearly indistinguishable in TIGER's input (Section~\ref{sec:repr}).
-% \item \textbf{It is cheap and compatible with unlearning:} no inference cost, half the memory or int8 rows keep the gain (Table~\ref{tab:size}), and standard unlearning removes injected data while the gain survives (Section~\ref{sec:unlearning}).
 \item \textbf{It is cheap:} no inference cost, and half the memory or int8 rows keep the gain (Table~\ref{tab:size}).
+% \item \textbf{It is cheap and compatible with unlearning:} no inference cost, half the memory or int8 rows keep the gain (Table~\ref{tab:size}), and standard unlearning removes injected data while the gain survives (Section~\ref{sec:unlearning}).
 \end{itemize}
 
 
