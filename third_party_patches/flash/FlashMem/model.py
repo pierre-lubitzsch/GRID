@@ -8,11 +8,19 @@ of random other items (fixed per item). At evaluation each item reads its own ro
 contributes zero. Everything else (codebook dropout, alignment loss on the aggregated embedding without the
 memory, heads, generation) is FLASH's unchanged: forward() is FLASH's forward with only the memory term
 inserted before the backbone.
+
+Item digit (mem_item_weight = w > 0): the explicit item embedding also acts as one more unordered code on
+the output side: an extra ResBlock head, cosine logits against every item's clean row through the
+adapter, divided by a learned temperature (initialised like FLASH's), softmax over all items. Loss =
+(m * FLASH's per-head mean CE + w * item CE) / (m + w); item score = FLASH's sum of per-head log-probs
++ w * the item log-prob. mem_input = false drops the input term (output side only).
 """
+import numpy as np
 import torch
 from torch import nn
+from torch.nn import functional as F
 
-from genrec.models.Flash.model import Flash
+from genrec.models.Flash.model import Flash, ResBlock
 
 
 class FlashMem(Flash):
@@ -29,6 +37,19 @@ class FlashMem(Flash):
         self.mem_adapter = nn.Linear(r, config['n_embd'])
         g = torch.Generator().manual_seed(int(config.get('rand_seed', 0)))
         self.register_buffer('mem_nbr', torch.randint(1, n_items, (n_items, k), generator=g), persistent=False)
+        self.mem_input = bool(config.get('mem_input', True))
+        self.mem_item_weight = float(config.get('mem_item_weight', 0.0))
+        if not self.mem_input and self.mem_item_weight <= 0:
+            raise ValueError('mem_input=false needs mem_item_weight > 0')
+        if self.mem_item_weight > 0:
+            self.mem_item_head = ResBlock(config['n_embd'])
+            self.mem_item_log_temp = nn.Parameter(torch.tensor(float(np.log(float(config['temperature'])))))
+
+    def _item_digit_log_probs(self, h: torch.Tensor) -> torch.Tensor:
+        """(P, d) backbone states -> (P, N-1) log-softmax over items 1..N-1 of the item digit."""
+        emb = F.normalize(self.mem_adapter(self.mem_values.weight[1:]), dim=-1)
+        st = F.normalize(self.mem_item_head(h), dim=-1)
+        return F.log_softmax((st @ emb.t()).float() / self.mem_item_log_temp.exp(), dim=-1)
 
     def _memory_term(self, ids: torch.Tensor) -> torch.Tensor:
         v = self.mem_values(ids)                                   # (B, L, r)
@@ -77,7 +98,7 @@ class FlashMem(Flash):
         input_embs = self.token_aggregator(token_embs.view(B, L, m * d))
 
         # FlashMem: add the regularized item memory term (alignment below stays on input_embs)
-        mem_embs = self._memory_term(batch['input_ids'])
+        mem_embs = self._memory_term(batch['input_ids']) if self.mem_input else 0.0
 
         # GPT-2 forward
         outputs = self.gpt2(
@@ -96,6 +117,13 @@ class FlashMem(Flash):
 
             # --- Fixed-position CE Recommendation Loss ---
             rec_loss = self._fixed_position_ce_loss(final_states, batch['labels'])
+            lab = batch['labels'].view(-1)
+            sel = lab != -100
+            if self.mem_item_weight > 0 and sel.any():
+                w, m = self.mem_item_weight, self.n_pred_head
+                h = outputs.last_hidden_state.reshape(-1, outputs.last_hidden_state.size(-1))[sel]
+                ce_item = F.nll_loss(self._item_digit_log_probs(h), lab[sel] - 1)
+                rec_loss = (m * rec_loss + w * ce_item) / (m + w)
             total_loss = rec_loss
 
             # --- Alignment Loss: align input_embs (pre-GPT-2) with LLM text embeddings ---
@@ -116,3 +144,27 @@ class FlashMem(Flash):
             outputs.loss = total_loss
         return outputs
 
+
+    def generate(self, batch, n_return_sequences=1):
+        """FLASH's generate (sum of per-head log-probs over all items) + w * the item digit's log-prob."""
+        if self.mem_item_weight <= 0:
+            return super().generate(batch, n_return_sequences)
+        outputs = self.forward(batch, return_loss=False)
+        idx = (batch['seq_lens'] - 1).view(-1, 1, 1)
+        h_last = outputs.last_hidden_state.gather(1, idx.expand(-1, 1, self.config['n_embd'])).squeeze(1)
+        states = outputs.final_states.gather(
+            dim=1, index=idx.view(-1, 1, 1, 1).expand(-1, 1, self.n_pred_head, self.config['n_embd']))
+        states = F.normalize(states, dim=-1)
+        token_emb = F.normalize(self.gpt2.wte.weight[1:-1], dim=-1)
+        temps = self.log_temperature.exp()
+        if not self.per_head_temperature:
+            temps = temps.expand(self.n_pred_head)
+        token_embs = torch.chunk(token_emb, self.n_pred_head, dim=0)
+        token_logits = torch.cat([F.log_softmax(states[:, 0, i, :] @ token_embs[i].T / temps[i], dim=-1)
+                                  for i in range(self.n_pred_head)], dim=-1)
+        item_logits = torch.gather(
+            token_logits.unsqueeze(-2).expand(-1, self.dataset.n_items - 1, -1), -1,
+            (self.item_id2tokens[1:, :] - 1).unsqueeze(0).expand(token_logits.shape[0], -1, -1)).sum(-1)
+        item_logits = item_logits + self.mem_item_weight * self._item_digit_log_probs(h_last)
+        preds = item_logits.topk(n_return_sequences, dim=-1).indices + 1
+        return preds.unsqueeze(-1)

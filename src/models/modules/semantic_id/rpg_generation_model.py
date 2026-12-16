@@ -27,8 +27,13 @@ input embedding (the cleaner analogue of TIGER's per-token broadcast). Rows defa
 dimensions (row_dim) with the adapter mapping 128 -> d, so the memory costs what it costs in TIGER.
 Pathway dropout / neighbour substitution act inside the memory; consistency_weight adds
 KL(stopgrad(p_own) || p_nbr) (per digit, mean over digits) at the supervised positions;
-eval_pathway nulltoken|skip switches the input memory off at inference. The output-side score
-head is not ported yet.
+eval_pathway nulltoken|skip switches the input memory off at inference.
+
+Item digit (item_memory.item_digit_weight = w > 0): the explicit item embedding also acts as one more
+unordered "code" on the output side, like RPG's tied code embeddings: an extra residual head, cosine
+logits / tau against the item's memory row through the (shared) adapter, softmax over all N items.
+Loss and item score become (sum over the m code digits + w * item digit) / (m + w); w = 1 is one
+extra digit of equal weight. item_memory.input_term = false keeps only this output side.
 
 Unlearning (phase 2) hook: :meth:`per_row_target_log_prob` returns log p(target item) per row,
 the sum over digits of the target codes' log-probabilities at the last position.
@@ -122,14 +127,19 @@ class RPGGenerativeRecommender(BaseModule):
         self.pred_heads = nn.ModuleList([ResBlock(n_embd) for _ in range(m)])
 
         self.item_memory = None
+        self._item_digit_weight = 0.0
+        self._item_input_term = True
+        self.item_head = None
         self._item_consistency_weight = 0.0
         self._item_eval_pathway = "none"
         if item_memory is not None:
             im = dict(item_memory)
             if float(im.get("score_weight", 0.0)) > 0 or float(im.get("score_loss_weight", 0.0)) > 0:
-                raise NotImplementedError("RPG: the item-memory score head is not ported (use the input term)")
-            if not bool(im.get("input_term", True)):
-                raise NotImplementedError("RPG: input_term=false needs the score head")
+                raise NotImplementedError("RPG: use item_digit_weight for the output side")
+            self._item_digit_weight = float(im.get("item_digit_weight", 0.0))
+            self._item_input_term = bool(im.get("input_term", True))
+            if not self._item_input_term and self._item_digit_weight <= 0:
+                raise ValueError("RPG: input_term=false needs item_digit_weight > 0")
             self.item_memory = build_item_memory(
                 num_items=n_items, dim=n_embd, embedding_path=str(im["embedding_path"]),
                 max_neighbors=int(im.get("max_neighbors", 4)), p_drop=float(im.get("p_drop", 0.1)),
@@ -150,6 +160,8 @@ class RPGGenerativeRecommender(BaseModule):
                 raise ValueError(f"item_memory.eval_pathway must be none|nulltoken|skip, got {ep!r}")
             if float(im.get("p_drop", 0.1)) == 0 and str(im.get("recipe", "ours")) == "ours":
                 self.item_memory.null_value.requires_grad_(False)
+            if self._item_digit_weight > 0:
+                self.item_head = ResBlock(n_embd)
 
     # ------------------------------------------------------------------ model
     @property
@@ -166,7 +178,7 @@ class RPGGenerativeRecommender(BaseModule):
         tok = self.item_tokens[item_ids.clamp(min=0)]  # (B, L, m)
         tok = torch.where(valid.unsqueeze(-1), tok, torch.zeros_like(tok))
         emb = self.gpt2.wte(tok).mean(dim=-2)
-        if self.item_memory is not None and self._item_eval_pathway != "skip":
+        if self.item_memory is not None and self._item_input_term and self._item_eval_pathway != "skip":
             if self._item_eval_pathway == "null" and not self.training:
                 mem = self.item_memory(item_ids, drop_mask=torch.ones_like(item_ids, dtype=torch.bool))
             else:
@@ -182,6 +194,15 @@ class RPGGenerativeRecommender(BaseModule):
         st = F.normalize(st, dim=-1)
         logits = torch.einsum("...md,mkd->...mk", st, tok) / self.temperature
         return F.log_softmax(logits.float(), dim=-1)
+
+    def item_digit_log_probs(self, h: torch.Tensor) -> torch.Tensor:
+        """(P, d) states -> (P, N) log-softmax over all items of the item digit: cosine between the
+        item head's state and each item's clean memory row through the adapter, divided by tau."""
+        im = self.item_memory
+        rows = im._rows(torch.arange(self.n_items, device=h.device))
+        emb = F.normalize(im.adapter(rows), dim=-1)  # (N, d)
+        st = F.normalize(self.item_head(h), dim=-1)
+        return F.log_softmax((st @ emb.t()).float() / self.temperature, dim=-1)
 
     def _targets(self, item_ids: torch.Tensor, labels: torch.Tensor) -> torch.Tensor:
         """Next-item target at every position: the input shifted by one, the label at the last real
@@ -210,6 +231,10 @@ class RPGGenerativeRecommender(BaseModule):
         codes = (self.item_tokens[tgt[sel]] - 1) % self.codebook_size  # (P, m)
         nll = -lp.gather(-1, codes.unsqueeze(-1)).squeeze(-1)  # (P, m)
         loss = nll.mean()  # = mean over digits of the per-digit CE (RPG)
+        if self._item_digit_weight > 0:
+            w = self._item_digit_weight
+            ce_item = -self.item_digit_log_probs(h[sel]).gather(-1, tgt[sel].unsqueeze(-1)).squeeze(-1)
+            loss = ((nll.sum(-1) + w * ce_item) / (self.n_digit + w)).mean()
         if self.training and self.item_memory is not None and self._item_consistency_weight > 0:
             loss = loss + self._item_consistency_weight * self._consistency(ids, model_input.mask, sel, lp)
         return h, loss
@@ -241,6 +266,9 @@ class RPGGenerativeRecommender(BaseModule):
         s = torch.zeros(h_last.size(0), self.n_items, device=h_last.device)
         for i in range(self.n_digit):
             s = s + lp[:, i, codes[:, i]]
+        if self._item_digit_weight > 0:
+            w = self._item_digit_weight
+            return (s + w * self.item_digit_log_probs(h_last)) / (self.n_digit + w)
         return s / self.n_digit
 
     @torch.no_grad()

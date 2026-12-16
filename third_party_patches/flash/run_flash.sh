@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-#SBATCH --partition=gpu
-#SBATCH --gpus-per-node=nvidia_a100_80gb_pcie:1  # >= 80 GB: Sports OOMs on 40 GB (2026-12-10)
+#SBATCH --partition=pgpu
+#SBATCH --exclude=s-sc-pgpu[01-02]
+#SBATCH --gpus-per-node=2  # pgpu needs 2 per job (FLASH uses one); 40 GB nodes excluded
 #SBATCH -c 16
 #SBATCH --mem=96G
 #SBATCH --time=24:00:00
@@ -9,6 +10,7 @@
 # item memory, genrec/models/FlashMem). OpenAI text-embedding-3-large embeddings from the authors' Drive
 # (third_party/flash_emb_download -> Flash/cache/AmazonReviews2014/<cat>/processed/).
 # Per-dataset settings from the authors' run.sh.
+# EXTRA="n_codebook=8 mem_item_weight=4 ..." overrides (later keys win); TAG=_ncb8 etc. is appended to the run id.
 # Usage: MODEL=Flash|FlashMem CATEGORY=Beauty|Sports_and_Outdoors|Toys_and_Games SEED=2 sbatch third_party/run_flash.sh
 set -euo pipefail
 source "$(conda info --base)/etc/profile.d/conda.sh"
@@ -23,4 +25,4 @@ case "$CAT" in
   *) echo "unknown category $CAT"; exit 1 ;;
 esac
 PYTHONPATH=. python ../flash_main_short.py model="$MODEL" category="$CAT" rand_seed="$SEED" \
-  run_id="${MODEL}_${CAT}_s${SEED}" "${DS[@]}" ${EXTRA:-}
+  run_id="${MODEL}_${CAT}_s${SEED}${TAG:-}" "${DS[@]}" ${EXTRA:-}
