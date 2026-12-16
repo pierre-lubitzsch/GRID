@@ -38,11 +38,9 @@ contra & items only described by shared codes, trained mostly by popular items
 \end{table}
 
 \paragraph{Our approach.} We combine both: a regularized explicit item memory (\method{}) adds one learned vector per item to the input embeddings of the item's SID tokens and leaves everything else in TIGER unchanged.
-It is not a two-tower model: there is no item tower and no scoring over all items, and
-decoding stays generative over SIDs.
+It is not a two-tower model: there is no item tower and no scoring over all items, and decoding stays generative over SIDs.
 The memory is small (it can be halved and stored in int8) and adds no inference cost.
-Because rare items' vectors are updated so rarely, the memory is regularized: with
-some probability, a row is replaced during training by a null vector or by a mix of other items' rows, so the model learns to use the row as a hint on top of the codes rather than to rely on it.
+Because rare items' vectors are updated so rarely, the memory is regularized: with some probability, a row is replaced during training by a null vector or by a mix of other items' rows, so the model learns to use the row as a hint on top of the codes rather than to rely on it.
 
 \paragraph{Contributions.}
 \begin{itemize}
