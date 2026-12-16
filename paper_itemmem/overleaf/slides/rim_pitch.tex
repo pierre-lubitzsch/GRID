@@ -1,0 +1,227 @@
+% Pitch deck for the paper "Beyond Semantic IDs: Regularized Explicit Item Memory for Generative
+% Recommendation". All numbers are taken from the paper (sections/5_Results.tex, RIM_v3).
+% On Overleaf: set this file as the main document (Menu > Main document) or compile it in a copy.
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{metropolis}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\graphicspath{{figures/}{slides/figures/}{../figures/}}
+
+\definecolor{gainc}{HTML}{1B7837}
+\definecolor{lossc}{HTML}{B2182B}
+\newcommand{\up}[1]{\textcolor{gainc}{#1}}
+\newcommand{\dn}[1]{\textcolor{lossc}{#1}}
+\newcommand{\method}{RIM}
+
+\title{Beyond Semantic IDs}
+\subtitle{Regularized Explicit Item Memory for Generative Recommendation}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Generative recommendation in one slide}
+\begin{itemize}
+  \item Each item is a short tuple of discrete codes, its \textbf{semantic ID} (SID), quantized from a content embedding (RQ-VAE, RQ-KMeans).
+  \item An encoder--decoder (TIGER) reads the history as SID tokens and \textbf{generates} the SID of the next item.
+\end{itemize}
+\medskip
+\centering
+\small
+\begin{tabular}{lp{0.36\textwidth}p{0.36\textwidth}}
+\toprule
+ & GenRec with SIDs & item representations (ID embeddings) \\
+\midrule
+pro    & small fixed vocabulary, sharing across similar items, no item index & item-specific capacity, not distorted by other items \\
+contra & items only described by shared codes, trained mostly by popular items & output over all items, rare items' vectors rarely updated and overfit \\
+\bottomrule
+\end{tabular}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The problem: rare items}
+\begin{itemize}
+  \item A code's embedding is trained by every interaction of every item that uses it, so popular items dominate it.
+  \item Do popular items at least train the prefixes of rare items? Only at the first level:
+\end{itemize}
+\medskip
+\centering
+\begin{tabular}{lccc}
+\toprule
+rare items (bottom third), Beauty / Sports / Toys & 1 code & 2 codes & 3 codes \\
+\midrule
+prefix shared with a popular item & 99--100\% & 40--48\% & 3.5--12\% \\
+prefix trained by no other item   & 0--0.2\%  & 25--35\% & 73--92\% \\
+\bottomrule
+\end{tabular}
+\medskip
+\begin{itemize}
+  \item Beyond the first code, rare items are on their own, and GenRec recommends them poorly.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{\method{}: a regularized explicit item memory}
+\begin{itemize}
+  \item One learned row $v_i$ per item ($V\in\mathbb{R}^{N\times r}$) and an adapter $A$.
+  \item Input embedding of every SID token of history item $i$: $\;e_{c_{i,l}} + A(v_i)$.
+  \item Decoding is unchanged: still generative over SIDs, no item tower, no scoring over all items, \textbf{no inference cost}.
+  \item A plain ID table overfits, so during training each history row is
+  \begin{itemize}
+    \item replaced by a learned null vector with $p=0.1$ (\emph{pathway dropout}),
+    \item replaced by a mix of 1--4 other items' (detached) rows with $p=0.2$ (\emph{row mixing}).
+  \end{itemize}
+  \item The model learns to use the row as a hint on top of the codes, not to rely on it.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Main result: +11 to 25\% NDCG@10 over TIGER}
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+N@10, GRID paper recipe, 5 seeds & Beauty & Sports & Toys \\
+\midrule
+TIGER (ours)                 & .0337 & .0188 & .0304 \\
+TIGER + \method{}            & \textbf{.0404} & \textbf{.0208} & \textbf{.0381} \\
+gain                         & \up{+20.3\%} (5/5) & +10.7\% (4/5) & \up{+25.3\%} (5/5) \\
+\midrule
+TIGER (published)            & .0384 & .0225 & .0432 \\
+SASRec (as reported with TIGER) & .0318 & .0192 & .0374 \\
+\bottomrule
+\end{tabular}
+\medskip
+\begin{itemize}
+  \item Pooled over 3 datasets $\times$ 5 seeds: +18.8\%, 95\% CI [14.0, 23.2], 14/15 seeds, Wilcoxon $p=1.2\cdot10^{-4}$.
+  \item Same picture with the GRID repository recipe (+15 / +5 / +26\%).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The gain lands on rare targets}
+\centering
+\begin{tabular}{lccc}
+\toprule
+N@10 gain of \method{}-C over TIGER & rarest third & middle & most popular \\
+\midrule
+Beauty & \up{+110\%} & \up{+44\%} & +2\% \\
+Sports & \up{+244\%} & \up{+55\%} & \dn{$-4\%$} \\
+Toys   & \up{+77\%}  & \up{+36\%} & \up{+10\%} \\
+\bottomrule
+\end{tabular}
+\medskip
+\begin{itemize}
+  \item Popular items stay about as good.
+  \item The gain follows the rarity of the \emph{target}, not of the user's history (rare target: +58 to 85\%, whatever the history).
+  \item The memory helps the model \emph{generate} rare items.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{It is regularization, not capacity}
+\centering
+\small
+\begin{tabular}{lccc}
+\toprule
+N@10, repository recipe, 5 seeds & Beauty & Sports & Toys \\
+\midrule
+TIGER                          & .0328 & .0168 & .0302 \\
+wider FFN (+1.57M parameters)  & .0318 & .0166 & .0291 \\
+ID table, no regularizers      & .0324 & \dn{.0130} & .0321 \\
+\method{}, null dropout only   & .0332 & \dn{.0136} & .0345 \\
+\method{}, row mixing only     & .0371 & .0173 & .0375 \\
+\method{}, \textbf{random} items for mixing & .0375 & .0171 & .0377 \\
+\method{} (both regularizers)  & \textbf{.0376} & .0177 & \textbf{.0377} \\
+\bottomrule
+\end{tabular}
+\medskip
+\begin{itemize}
+  \item Same parameters as wider layers, or as an unregularized ID table: no gain.
+  \item Row mixing carries the gain, and random items work as well as content neighbors: it is a regularizer, not content sharing.
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{What does the memory learn? (Toys)}
+\centering
+\includegraphics[width=\textwidth]{tsne_toys_category}
+\small
+\begin{itemize}
+  \item TIGER: items sharing a code prefix collapse (cosine to 3-code siblings .76--.86); with the memory .44.
+  \item Rows are orthogonal to the codes (CKA $\approx 0.01$), carry little category but collaborative signal (co-occurrence correlation .10--.13 $\rightarrow$ .19--.27).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{When does it help? Identifier richness}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{llccc}
+\toprule
+N@10 w/o / with \method{}-C & identifiers & Beauty & Sports & Toys \\
+\midrule
+TIGER  & RQ-VAE, 4 codes          & .0328 / \up{.0377} & .0168 / .0175 & .0302 / \up{.0381} \\
+LETTER & learned RQ, 4 codes      & .0383 / \up{.0398} & .0188 / \dn{.0177} & .0358 / \up{.0387} \\
+LIGER  & RQ-VAE + text vector     & .0370 / \up{\textbf{.0398}} & \textbf{.0209} / \dn{.0199} & .0326 / \up{.0374} \\
+RPG    & OPQ, 32 codes            & .0401 / .0402 & .0240 / \dn{.0227} & .0413 / \up{.0444} \\
+FLASH  & SimHash, 32 codes        & .0477 / \dn{.0469} & .0270 / \dn{.0263} & .0534 / \dn{.0525} \\
+\bottomrule
+\end{tabular}
+\medskip
+\begin{itemize}
+  \item Helps short, shared identifiers and \textbf{adds to LIGER's fixed text vector} (best model on Beauty).
+  \item Neutral for long identifiers that nearly identify each item (RPG, FLASH); hurts where content is what matters (Sports).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Cheap, and its limits}
+\begin{columns}[T]
+\column{0.5\textwidth}
+\textbf{Cheap}
+\begin{itemize}\small
+  \item No inference cost (262--274\,s for the Beauty test set, TIGER vs.\ \method{}-C vs.\ int8).
+  \item Half the rows (64-d) keeps the gain; int8 rows lose nothing ($\pm0.2\%$).
+  \item Training time unchanged without the consistency loss.
+\end{itemize}
+\column{0.5\textwidth}
+\textbf{Limits}
+\begin{itemize}\small
+  \item New items (never in training): 0 for every SID model, with or without memory.
+  \item FLASH (long IDs) is stronger and gains nothing.
+  \item A tuned SASRec beats the TIGER-style models; \method{} narrows the gap (Beauty 23 $\rightarrow$ 7\%).
+  \item Our TIGER is below the published one on Sports and Toys.
+\end{itemize}
+\end{columns}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{The pitch}
+\begin{itemize}
+  \item GenRec's semantic IDs share codes; rare items get almost no signal beyond the first code.
+  \item One regularized vector per item, on the input side only, fixes this: +11 to 25\% NDCG@10, up to +244\% on the rarest third, popular items unchanged.
+  \item The key is regularization by row mixing, not extra parameters.
+  \item The rows add item-specific, collaborative information orthogonal to the codes.
+  \item No inference cost; a fix for coarse identifiers, complementary to content vectors (LIGER).
+\end{itemize}
+\end{frame}
+
+% ---------------------------------------------------------------------------
+\begin{frame}{Notes: pending results and experiments}
+\small
+\begin{itemize}
+  \item \textbf{Row-mixing mechanism tests} (running): Gaussian noise vs.\ mean row vs.\ real rows, mixing probability 0.1 / 0.4 / 0.6, one random item. Beauty so far: real rows +15\%, noise +8\%, mean row +9\%; $p\in[0.2, 0.4]$ best. Sports, Toys pending.
+  \item \textbf{FLASH-style alignment of the rows} and a \textbf{rare-target reweighting baseline} (queued).
+  \item \textbf{SASRec / BERT4Rec on the rare-item and cold-start splits} (running, CPU): are we closer to ID models on rare items?
+  \item \textbf{Paper:} parameter-matched Sports control done ($-1.4\%$, fill Table 7); statistics appendix; std / CI in tables; AI Disclosure Statement; pick the t-SNE seed.
+  \item \textbf{Deferred:} unlearning (poisoned data, MUNKEY); results kept for later.
+  \item \textbf{Deadlines:} ICML 2027 abstract Jan 14, OpenReview profiles by Dec 31.
+\end{itemize}
+\end{frame}
+
+\end{document}
