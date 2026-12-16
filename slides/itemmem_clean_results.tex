@@ -694,7 +694,7 @@ TIGER (4+4)  & RQ-VAE, 4 codes       & .0328 / \up{.0377} & .0168 / .0175 & .030
 LETTER       & learned RQ, 4 codes   & .0383 / \up{.0398} & .0188 / \dn{.0177} & .0358 / \up{.0387} \\
 LIGER (4+4)  & RQ-VAE + text vector  & .0370 / \up{\textbf{.0398}} & .0209 / \dn{.0199} & .0326 / \up{.0374} \\
 LIGER (6+6)  & RQ-VAE + text vector  & .0376 / \up{.0391} & .0219 / \dn{.0200} & .0318 / \up{.0376} \\
-TIGER (6+6)  & RQ-VAE, 4 codes       & .0313 / --         & .0169$^{*}$ / --   & .0288$^{*}$ / -- \\
+TIGER (6+6)  & RQ-VAE, 4 codes       & .0313 / --         & .0169 / --         & .0297 / -- \\
 RPG          & OPQ, 32 codes         & .0401 / .0402      & .0240 / \dn{.0227} & .0413 / \up{.0444} \\
 FLASH        & SimHash, 32 codes     & \textbf{.0477} / \dn{.0469} & \textbf{.0270} / \dn{.0263} & \textbf{.0534} / \dn{.0525} \\
 \midrule
@@ -709,8 +709,7 @@ ComeIR on TIGER (ours) & hashed n-grams & .0323 & .0170 & .0280 \\
         Beauty. Sports: hurts (content is what helps there).
   \item Long IDs (RPG, FLASH): neutral to negative. FLASH (NeurIPS'26) is
         the strongest model and gains nothing. ComeIR: no gain.
-  \item Bigger TIGER (6+6) is not better ($-4\%$ Beauty): LIGER at 6+6 is fair.
-        $^{*}$fewer seeds.
+  \item Bigger TIGER (6+6) is not better ($-4$ / $+1$ / $-2\%$): LIGER at 6+6 is fair.
 \end{itemize}
 \end{frame}
 

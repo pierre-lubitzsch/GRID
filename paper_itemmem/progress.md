@@ -65,6 +65,13 @@ Venue: ICML 2027 vs. SIGIR still open (abstract deadline Jan 14, 2027). No NQ320
 The memory adds to LIGER's fixed content vector on Beauty and Toys, not on Sports (where content is what helps).
 Best model on Beauty: LIGER + memory. Toys: TIGER + memory alone (.0381) still slightly ahead.
 
+## 2026-12-16
+- 6+6 set complete. TIGER 6+6 vs 4+4: -4.4% / +1.0% / -1.6% (not better). LIGER 6+6 final: .0376 / .0219 / .0318;
+  + memory +4.0% (4/5) / -8.5% (0/5) / +18.5% (5/5).
+- Mixing tests, Beauty (partial, 3-4 seeds; vs TIGER): rows mixing p=.2 (im) +14.7%, one random row +15.0%,
+  p=.1 +10.2%, p=.4 +13.8%, p=.6 +9.7%, Gaussian noise of matched scale +8.0%, mean row +9.1%.
+  Early reading: real (random) item rows beat noise and the mean row; p around .2-.4 is best.
+
 Positioning note: FLASH (.0477 Beauty) is stronger than TIGER + RIM (.0404) and tuned SASRec (.0435);
 the memory helps coarse-ID models (TIGER, LETTER), not long-ID models (RPG, FLASH).
 
