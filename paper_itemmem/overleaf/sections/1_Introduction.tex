@@ -1,6 +1,6 @@
 \section{Introduction}
 Generative recommendation (GenRec) frames next-item recommendation as sequence generation: each item is mapped to a short tuple of discrete tokens, its semantic ID (SID), and an encoder-decoder generates the SID of the next item~\citep{tiger}.
-SIDs are obtained by quantizing a content embedding, typically with a residual quantizer like RQ-VAE~\citep{rqvae} or RQ-KMeans~\todo{cite rqkmeans}.
+SIDs are obtained by quantizing a content embedding, typically with a residual quantizer like RQ-VAE~\citep{rqvae} or RQ-KMeans~\citep{rqkmeans}.
 This gives GenRec its strengths: a small, fixed vocabulary instead of one output per item, parameters shared by items with similar content, and generation over the catalog without an item index.
 
 \paragraph{The problem: rare items.} Sharing has a cost for items with few interactions.

@@ -1,145 +1,205 @@
-% Entries marked TODO-VERIFY were written from memory or from arXiv ids found during the project;
-% check authors, titles and venues against the papers before submission.
+% Verified 2026-12-16 against the venue pages (NeurIPS proceedings, PMLR, ACM / IEEE / AAAI DOIs via
+% Crossref, ACL Anthology, OpenReview) and arXiv. Venue versions where published; arXiv otherwise
+% (comeir, discrec, gloss, rqkmeans). NeurIPS 2026 papers (flash, munkey): proceedings not out yet.
 
+% --------------------------------------------------------------------- generative recommendation
 @inproceedings{tiger,
+  author    = {Shashank Rajput and Nikhil Mehta and Anima Singh and Raghunandan Hulikal Keshavan and Trung Vu and Lukasz Heldt and Lichan Hong and Yi Tay and Vinh Tran and Jonah Samost and Maciej Kula and Ed Chi and Maheswaran Sathiamoorthy},
   title     = {Recommender Systems with Generative Retrieval},
-  author    = {Rajput, Shashank and Mehta, Nikhil and Singh, Anima and Keshavan, Raghunandan H. and Vu, Trung and Heldt, Lukasz and Hong, Lichan and Tay, Yi and Tran, Vinh Q. and Samost, Jonah and Kula, Maciej and Chi, Ed H. and Sathiamoorthy, Maheswaran},
-  booktitle = {Advances in Neural Information Processing Systems},
-  year      = {2023}
+  booktitle = {Advances in Neural Information Processing Systems 36 (NeurIPS 2023)},
+  editor    = {A. Oh and T. Naumann and A. Globerson and K. Saenko and M. Hardt and S. Levine},
+  volume    = {36},
+  pages     = {10299--10315},
+  publisher = {Curran Associates, Inc.},
+  year      = {2023},
+  doi       = {10.52202/075280-0452}
 }
 
 @inproceedings{letter,
+  author    = {Wenjie Wang and Honghui Bao and Xinyu Lin and Jizhi Zhang and Yongqi Li and Fuli Feng and See-Kiong Ng and Tat-Seng Chua},
   title     = {Learnable Item Tokenization for Generative Recommendation},
-  author    = {Wang, Wenjie and Bao, Honghui and Lin, Xinyu and Zhang, Jizhi and Li, Yongqi and Feng, Fuli and Ng, See-Kiong and Chua, Tat-Seng},
-  booktitle = {Proceedings of the ACM International Conference on Information and Knowledge Management (CIKM)},
-  year      = {2024}
+  booktitle = {Proceedings of the 33rd {ACM} International Conference on Information and Knowledge Management ({CIKM})},
+  pages     = {2400--2409},
+  publisher = {{ACM}},
+  year      = {2024},
+  doi       = {10.1145/3627673.3679569}
 }
 
 @inproceedings{rpg,
-  title     = {Generating Long Semantic {IDs} in Parallel for Recommendation},
-  author    = {Hou, Yupeng and others},
-  booktitle = {Proceedings of the ACM SIGKDD Conference on Knowledge Discovery and Data Mining (KDD)},
+  author    = {Yupeng Hou and Jiacheng Li and Ashley Shin and Jinsung Jeon and Abhishek Santhanam and Wei Shao and Kaveh Hassani and Ning Yao and Julian McAuley},
+  title     = {Generating Long Semantic {ID}s in Parallel for Recommendation},
+  booktitle = {Proceedings of the 31st {ACM} {SIGKDD} Conference on Knowledge Discovery and Data Mining ({KDD}), Volume 2},
+  pages     = {956--966},
+  publisher = {{ACM}},
   year      = {2025},
-  note      = {arXiv:2506.05781. TODO-VERIFY full author list}
+  doi       = {10.1145/3711896.3736979}
 }
 
-@article{comeir,
-  title   = {Conditional Memory Enhanced Item Representation for Generative Recommendation},
-  author  = {Liu and Wang and Zhao and others},
-  journal = {arXiv preprint arXiv:2605.11447},
-  year    = {2026},
-  note    = {TODO-VERIFY authors}
-}
-
-@article{liger,
-  title   = {Unifying Generative and Dense Retrieval for Sequential Recommendation},
-  author  = {Yang, Liu and Paischer, Fabian and Hassani, Kaveh and Li, Jiacheng and Shao, Shuai and Li, Zhang Gabriel and He, Yun and Feng, Xue and Noorshams, Nima and Park, Sem and Long, Bo and Nowak, Robert D.},
-  journal = {arXiv preprint arXiv:2411.18814},
-  year    = {2024}
-}
-
-@misc{discrec,
-  title = {DiscRec},
-  note  = {TODO-VERIFY: full reference (separates semantic and collaborative signals in generative recommendation)}
-}
-
-@misc{munkey,
-  title = {MUNKEY},
-  note  = {TODO-VERIFY: full reference (per-instance exemplar memory with key deletion for unlearning)}
-}
-
-@article{etegrec,
-  title   = {Generative Recommender with End-to-End Learnable Item Tokenization},
-  author  = {Liu, Enze and others},
-  journal = {arXiv preprint arXiv:2409.05546},
-  year    = {2024},
-  note    = {SIGIR 2025. TODO-VERIFY}
+@inproceedings{etegrec,
+  author    = {Enze Liu and Bowen Zheng and Cheng Ling and Lantao Hu and Han Li and Wayne Xin Zhao},
+  title     = {Generative Recommender with End-to-End Learnable Item Tokenization},
+  booktitle = {Proceedings of the 48th International {ACM} {SIGIR} Conference on Research and Development in Information Retrieval ({SIGIR})},
+  pages     = {729--739},
+  publisher = {{ACM}},
+  year      = {2025},
+  doi       = {10.1145/3726302.3729989}
 }
 
 @inproceedings{actionpiece,
+  author    = {Yupeng Hou and Jianmo Ni and Zhankui He and Noveen Sachdeva and Wang-Cheng Kang and Ed H. Chi and Julian McAuley and Derek Zhiyuan Cheng},
   title     = {{ActionPiece}: Contextually Tokenizing Action Sequences for Generative Recommendation},
-  author    = {Hou, Yupeng and others},
-  booktitle = {International Conference on Machine Learning (ICML)},
+  booktitle = {Proceedings of the 42nd International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {267},
+  pages     = {24004--24024},
+  editor    = {Aarti Singh and Maryam Fazel and Daniel Hsu and Simon Lacoste-Julien and Felix Berkenkamp and Tegan Maharaj and Kiri Wagstaff and Jerry Zhu},
+  publisher = {PMLR},
+  year      = {2025}
+}
+
+@inproceedings{grid,
+  author    = {Clark Mingxuan Ju and Liam Collins and Leonardo Neves and Bhuvesh Kumar and Louis Yufeng Wang and Tong Zhao and Neil Shah},
+  title     = {Generative Recommendation with Semantic {ID}s: A Practitioner's Handbook},
+  booktitle = {Proceedings of the 34th {ACM} International Conference on Information and Knowledge Management ({CIKM})},
+  pages     = {6420--6425},
+  publisher = {{ACM}},
   year      = {2025},
-  note      = {TODO-VERIFY}
-}
-
-@article{grid,
-  title   = {Generative Recommendation with Semantic {IDs}: A Practitioner's Handbook},
-  author  = {Ju, Clark Mingxuan and others},
-  journal = {arXiv preprint arXiv:2507.22224},
-  year    = {2025},
-  note    = {TODO-VERIFY}
-}
-
-@article{gloss,
-  title   = {{GLoSS}: Generative Language Models with Semantic Search for Sequential Recommendation},
-  author  = {Acharya, Krishna and Petrov, Aleksandr V. and Ziani, Juba},
-  journal = {arXiv preprint arXiv:2506.01910},
-  year    = {2025}
-}
-
-@inproceedings{sasrec,
-  title     = {Self-Attentive Sequential Recommendation},
-  author    = {Kang, Wang-Cheng and McAuley, Julian},
-  booktitle = {IEEE International Conference on Data Mining (ICDM)},
-  year      = {2018}
-}
-
-@inproceedings{bert4rec,
-  title     = {{BERT4Rec}: Sequential Recommendation with Bidirectional Encoder Representations from Transformer},
-  author    = {Sun, Fei and Liu, Jun and Wu, Jian and Pei, Changhua and Lin, Xiao and Ou, Wenwu and Jiang, Peng},
-  booktitle = {Proceedings of the ACM International Conference on Information and Knowledge Management (CIKM)},
-  year      = {2019}
-}
-
-@misc{todo_sasrec_tuned,
-  title = {TODO: reference showing that tuned SASRec is a strong baseline},
-  note  = {TODO-VERIFY}
-}
-
-@inproceedings{rqvae,
-  title     = {Autoregressive Image Generation using Residual Quantization},
-  author    = {Lee, Doyup and Kim, Chiheon and Kim, Saehoon and Cho, Minsu and Han, Wook-Shin},
-  booktitle = {IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
-  year      = {2022}
-}
-
-@article{blair,
-  title   = {Bridging Language and Items for Retrieval and Recommendation},
-  author  = {Hou, Yupeng and Li, Jiacheng and He, Zhankui and Yan, An and Chen, Xiusi and McAuley, Julian},
-  journal = {arXiv preprint arXiv:2403.03952},
-  year    = {2024}
-}
-
-@article{specgr,
-  title   = {Inductive Generative Recommendation via Retrieval-based Speculation},
-  author  = {Ding, Yijie and others},
-  journal = {arXiv preprint arXiv:2410.02939},
-  year    = {2024},
-  note    = {TODO-VERIFY}
+  doi       = {10.1145/3746252.3761612}
 }
 
 @inproceedings{flash,
+  author    = {Yuqing Liu and Huiyuan Chen and Yibo Wang and Wooseong Yang and Philip S. Yu},
   title     = {Rethinking Semantic {ID} Construction for Generative Recommendation: {SimHash} with Parallel Decoding and Semantic Alignment},
-  author    = {Liu, Yuqing and Chen, Huiyuan and Wang, Yibo and Yang, Wooseong and Yu, Philip S.},
-  booktitle = {Advances in Neural Information Processing Systems},
+  booktitle = {Advances in Neural Information Processing Systems ({NeurIPS})},
   year      = {2026},
   note      = {arXiv:2610.07402}
 }
 
-@InProceedings{wangisola,
-  title = 	 {Understanding Contrastive Representation Learning through Alignment and Uniformity on the Hypersphere},
-  author =       {Wang, Tongzhou and Isola, Phillip},
-  booktitle = 	 {Proceedings of the 37th International Conference on Machine Learning},
-  pages = 	 {9929--9939},
-  year = 	 {2020},
-  editor = 	 {III, Hal Daumé and Singh, Aarti},
-  volume = 	 {119},
-  series = 	 {Proceedings of Machine Learning Research},
-  month = 	 {13--18 Jul},
-  publisher =    {PMLR},
-  pdf = 	 {http://proceedings.mlr.press/v119/wang20k/wang20k.pdf},
-  url = 	 {https://proceedings.mlr.press/v119/wang20k.html},
-  abstract = 	 {Contrastive representation learning has been outstandingly successful in practice. In this work, we identify two key properties related to the contrastive loss: (1) alignment (closeness) of features from positive pairs, and (2) uniformity of the induced distribution of the (normalized) features on the hypersphere. We prove that, asymptotically, the contrastive loss optimizes these properties, and analyze their positive effects on downstream tasks. Empirically, we introduce an optimizable metric to quantify each property. Extensive experiments on standard vision and language datasets confirm the strong agreement between both metrics and downstream task performance. Directly optimizing for these two metrics leads to representations with comparable or better performance at downstream tasks than contrastive learning.}
+@article{liger,
+  author    = {Liu Yang and Fabian Paischer and Kaveh Hassani and Jiacheng Li and Shuai Shao and Zhang Gabriel Li and Yun He and Xue Feng and Nima Noorshams and Sem Park and Bo Long and Robert D. Nowak and Xiaoli Gao and Hamid Eghbalzadeh},
+  title     = {Unifying Generative and Dense Retrieval for Sequential Recommendation},
+  journal   = {Transactions on Machine Learning Research},
+  issn      = {2835-8856},
+  year      = {2025},
+  url       = {https://openreview.net/forum?id=jxdnFIsjCb}
+}
+
+@article{comeir,
+  author    = {Ziwei Liu and Yejing Wang and Shengyu Zhou and Xinhang Li and Xiangyu Zhao},
+  title     = {Conditional Memory Enhanced Item Representation for Generative Recommendation},
+  journal   = {arXiv preprint arXiv:2605.11447},
+  year      = {2026}
+}
+
+@article{discrec,
+  author    = {Chang Liu and Yimeng Bai and Xiaoyan Zhao and Yang Zhang and Fuli Feng and Wenge Rong},
+  title     = {{DiscRec}: Disentangled Semantic-Collaborative Modeling for Generative Recommendation},
+  journal   = {arXiv preprint arXiv:2506.15576},
+  year      = {2025}
+}
+
+@article{gloss,
+  author    = {Krishna Acharya and Aleksandr V. Petrov and Juba Ziani},
+  title     = {{GLoSS}: Generative Language Models with Semantic Search for Sequential Recommendation},
+  journal   = {arXiv preprint arXiv:2506.01910},
+  year      = {2025}
+}
+
+@inproceedings{specgr,
+  author    = {Yijie Ding and Jiacheng Li and Julian McAuley and Yupeng Hou},
+  title     = {Inductive Generative Recommendation via Retrieval-based Speculation},
+  booktitle = {Proceedings of the {AAAI} Conference on Artificial Intelligence},
+  volume    = {40},
+  pages     = {14675--14683},
+  year      = {2026},
+  doi       = {10.1609/aaai.v40i17.38486}
+}
+
+@article{rqkmeans,
+  author    = {Guorui Zhou and Jiaxin Deng and Jinghao Zhang and Kuo Cai and Lejian Ren and Qiang Luo and Qianqian Wang and Qigen Hu and Rui Huang and Shiyao Wang and Weifeng Ding and Wuchao Li and Xinchen Luo and Xingmei Wang and Zexuan Cheng and Zixing Zhang and Bin Zhang and Boxuan Wang and Chaoyi Ma and Chengru Song and Chenhui Wang and Di Wang and Dongxue Meng and Fan Yang and Fangyu Zhang and Feng Jiang and Fuxing Zhang and Gang Wang and Guowang Zhang and Han Li and Hengrui Hu and Hezheng Lin and Hongtao Cheng and Hongyang Cao and Huanjie Wang and Jiaming Huang and Jiapeng Chen and Jiaqiang Liu and Jinghui Jia and Kun Gai and Lantao Hu and Liang Zeng and Liao Yu and Qiang Wang and Qidong Zhou and Shengzhe Wang and Shihui He and Shuang Yang and Shujie Yang and Sui Huang and Tao Wu and Tiantian He and Tingting Gao and Wei Yuan and Xiao Liang and Xiaoxiao Xu and Xugang Liu and Yan Wang and Yi Wang and Yiwu Liu and Yue Song and Yufei Zhang and Yunfan Wu and Yunfeng Zhao and Zhanyu Liu},
+  title     = {{OneRec} Technical Report},
+  journal   = {arXiv preprint arXiv:2506.13695},
+  year      = {2025}
+}
+
+% --------------------------------------------------------------------- ID-based baselines
+@inproceedings{sasrec,
+  author    = {Wang-Cheng Kang and Julian McAuley},
+  title     = {Self-Attentive Sequential Recommendation},
+  booktitle = {2018 {IEEE} International Conference on Data Mining ({ICDM})},
+  pages     = {197--206},
+  publisher = {IEEE},
+  year      = {2018},
+  doi       = {10.1109/ICDM.2018.00035}
+}
+
+@inproceedings{bert4rec,
+  author    = {Fei Sun and Jun Liu and Jian Wu and Changhua Pei and Xiao Lin and Wenwu Ou and Peng Jiang},
+  title     = {{BERT4Rec}: Sequential Recommendation with Bidirectional Encoder Representations from Transformer},
+  booktitle = {Proceedings of the 28th {ACM} International Conference on Information and Knowledge Management ({CIKM})},
+  pages     = {1441--1450},
+  publisher = {{ACM}},
+  year      = {2019},
+  doi       = {10.1145/3357384.3357895}
+}
+
+@inproceedings{sasrec_ce,
+  author    = {Anton Klenitskiy and Alexey Vasilev},
+  title     = {Turning Dross Into Gold Loss: is {BERT4Rec} really better than {SASRec}?},
+  booktitle = {Proceedings of the 17th {ACM} Conference on Recommender Systems ({RecSys})},
+  pages     = {1120--1125},
+  publisher = {{ACM}},
+  year      = {2023},
+  doi       = {10.1145/3604915.3610644}
+}
+
+@inproceedings{bert4rec_repl,
+  author    = {Aleksandr Petrov and Craig Macdonald},
+  title     = {A Systematic Review and Replicability Study of {BERT4Rec} for Sequential Recommendation},
+  booktitle = {Proceedings of the 16th {ACM} Conference on Recommender Systems ({RecSys})},
+  pages     = {436--447},
+  publisher = {{ACM}},
+  year      = {2022},
+  doi       = {10.1145/3523227.3548487}
+}
+
+% --------------------------------------------------------------------- other
+@inproceedings{rqvae,
+  author    = {Doyup Lee and Chiheon Kim and Saehoon Kim and Minsu Cho and Wook-Shin Han},
+  title     = {Autoregressive Image Generation using Residual Quantization},
+  booktitle = {Proceedings of the {IEEE/CVF} Conference on Computer Vision and Pattern Recognition ({CVPR})},
+  pages     = {11513--11522},
+  year      = {2022},
+  doi       = {10.1109/CVPR52688.2022.01123}
+}
+
+@inproceedings{blair,
+  author    = {Yupeng Hou and Jiacheng Li and Xiangjun Fu and Zhankui He and An Yan and Xiusi Chen and Julian McAuley},
+  title     = {Bridging Language and Items for Retrieval and Recommendation: Benchmarking {LLMs} as Semantic Encoders},
+  booktitle = {Proceedings of the 64th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)},
+  editor    = {Maria Liakata and Viviane P. Moreira and Jiajun Zhang and David Jurgens},
+  pages     = {3251--3265},
+  publisher = {Association for Computational Linguistics},
+  year      = {2026},
+  doi       = {10.18653/v1/2026.acl-long.147}
+}
+
+@inproceedings{munkey,
+  author    = {Sonia Laguna and Jorge da Silva Gon{\c{c}}alves and Moritz Vandenhirtz and Alain Ryser and Irene Cannistraci and Julia E. Vogt},
+  title     = {Models Designed to Forget: Machine Unlearning via Key Deletion},
+  booktitle = {Advances in Neural Information Processing Systems ({NeurIPS})},
+  year      = {2026},
+  note      = {arXiv:2603.15033}
+}
+
+@inproceedings{wangisola,
+  author    = {Tongzhou Wang and Phillip Isola},
+  title     = {Understanding Contrastive Representation Learning through Alignment and Uniformity on the Hypersphere},
+  booktitle = {Proceedings of the 37th International Conference on Machine Learning},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {119},
+  pages     = {9929--9939},
+  editor    = {Hal {Daum{\'e} III} and Aarti Singh},
+  publisher = {PMLR},
+  year      = {2020}
 }
