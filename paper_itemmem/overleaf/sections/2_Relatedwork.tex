@@ -10,5 +10,6 @@ LIGER~\citep{liger} adds a projected text embedding of the item to every SID tok
 DiscRec~\citep{discrec}, a plug-in for TIGER and LETTER, separates within-item attention from collaborative signals with item-position embeddings and a gated branch, without per-item parameters.
 Two-tower and other representation-based recommenders score items by an item embedding over the whole catalog. 
 \method{} uses item vectors only as input features and keeps generative decoding.
-MUNKEY~\citep{munkey} uses a per-instance exemplar memory with pathway dropout so that instances can be deleted by removing their keys, our regularizers are adapted from it.
+% MUNKEY~\citep{munkey} uses a per-instance exemplar memory with pathway dropout so that instances can be deleted by removing their keys, our regularizers are adapted from it.
+MUNKEY~\citep{munkey} uses a per-instance exemplar memory with pathway dropout, and our regularizers are adapted from it.
 \paragraph{ID-based sequential recommenders.} SASRec~\citep{sasrec} and BERT4Rec~\citep{bert4rec} remain strong baselines when tuned and trained with a full-softmax cross-entropy loss~\citep{todo_sasrec_tuned}, we report both.
